@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bewegungsarena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: laut, sportlich, aus 15 m Entfernung lesbar
+   IDEA der Hallenboden selbst: blauer Sportboden mit weißen und gelben Linien, dazu die Anzeigetafel
+   PICTURE Spielbühne = ganzer Bildschirm mit riesigem Kommando, Strichfigur, Atom, Auge, Würfel, Quiz-Ecken, Zeitring
+   COLOUR Hallenblau als Grund, weiße Linien, Hallen-Gelb als Akzent, Teamfarben Rot/Gelb/Grün/Hellblau
+   TYPE Barlow Condensed 800 + Barlow
+   LAYOUT Übersicht: Kopf, Anzeigetafel, Einzelwertung + Musik, Filter, Spielkarten. Bühne: Kopfzeile mit Uhr, Kommando mittig, Teamleiste unten */
+:root{color-scheme:dark;--bg:#1546b0;--bg2:#103c9c;--pan:#0d3282;--ink:#fff;--mut:#d4e0fa;--y:#ffd400;--r:#ff4a3d;--g:#2bd46a;--b:#7cc8ff;--dk:#0a1f52}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+#floor{position:fixed;inset:0;width:100%;height:100%;opacity:.2;pointer-events:none;z-index:0}
+main{position:relative;z-index:1}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;letter-spacing:-.01em}
+h1{font-size:clamp(44px,6.5vw,84px);line-height:.95;margin:0;font-weight:800}
+.lead{margin:8px 0 0;color:var(--mut);max-width:62ch;font-size:18px}
+.small{font-size:14px;color:var(--mut);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justify-content:space-between;padding-bottom:12px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select{font:600 17px Barlow,sans-serif;height:46px;border-radius:10px;border:2px solid rgba(255,255,255,.45);background:var(--dk);color:#fff;padding:0 10px}
+input[type=number]{width:96px}
+input[type=range]{width:170px;padding:0;background:transparent;border:0;accent-color:var(--y)}
+input[type=checkbox]{width:26px;height:26px;accent-color:var(--y);flex:none}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+button,.btnl{font:600 17px Barlow,sans-serif;min-height:46px;border-radius:10px;border:2px solid rgba(255,255,255,.4);background:transparent;color:inherit;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,.btnl:hover{border-color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,.vh:focus-visible+.btnl{outline:3px solid var(--y);outline-offset:2px}
+.pri{background:var(--y);border-color:var(--y);color:#111;font-weight:700}
+.pri:hover{background:#ffe24d;border-color:#ffe24d}
+.chipk{background:#fff;color:var(--bg);border-color:#fff;font-weight:700}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;padding-top:0}
+.team{border-radius:16px;padding:12px 16px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}
+.team .tn{font:700 24px/1 'Barlow Condensed',sans-serif}
+.team .ts{font:800 clamp(56px,6vw,84px)/.9 'Barlow Condensed',sans-serif;grid-row:span 2;font-variant-numeric:tabular-nums}
+.team .tb{display:flex;gap:6px}
+.team button{min-height:44px;min-width:46px;padding:0 8px;border-color:currentColor;font-weight:700}
+.bump{animation:bump .35s ease-out}
+@keyframes bump{40%{transform:scale(1.25)}}
+.boardx{display:flex;gap:10px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
+.panels{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.pnl{background:var(--pan);border-radius:16px;padding:16px 18px;display:grid;gap:12px;align-content:start}
+.pnl h2{margin:0;font-size:32px;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.lbl{display:grid;gap:2px;font-size:14px;color:var(--mut)}
+.top5{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+.top5 li{display:flex;justify-content:space-between;gap:10px;font-size:18px;border-bottom:1px solid rgba(255,255,255,.15);padding:4px 0}
+.top5 b{color:var(--y);white-space:nowrap}
+.tl{margin:0;padding-left:1.4em;max-height:150px;overflow:auto;font-size:15px;color:var(--mut)}
+.tl .cur{color:#fff;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{border-radius:99px}
+.chip[aria-pressed=true],.seg button[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px 14px;text-align:left;background:var(--pan);border:2px solid rgba(255,255,255,.18);border-radius:18px;padding:18px;align-content:start;justify-content:stretch;transition:transform .15s,border-color .15s}
+.card:hover{border-color:var(--y);transform:translateY(-3px)}
+.ic svg{width:72px;height:72px;display:block}
+.ct b{display:block;font:800 30px/1 'Barlow Condensed',sans-serif;margin:4px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tags i{font-style:normal;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);border-radius:99px;padding:2px 9px}
+.tags i.sc{background:var(--y);color:#111}
+.cd{grid-column:1/-1;color:var(--mut);font-size:16px}
+.cm{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--y)}
+footer{color:var(--mut);font-size:15px;padding-top:8px}
+kbd{font:600 14px Barlow,sans-serif;border:1.5px solid rgba(255,255,255,.5);border-radius:6px;padding:0 6px}
+.ov{position:fixed;inset:0;z-index:15;background:var(--bg2);overflow:auto}
+.ov[hidden],#stage[hidden]{display:none}
+#setup{z-index:40}
+#ppl{z-index:30}
+.setw{max-width:1100px;margin:0 auto;display:grid;gap:24px}
+.opt{display:grid;gap:8px}
+.opt>span{font:700 24px 'Barlow Condensed',sans-serif}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.grades button{font:800 36px 'Barlow Condensed',sans-serif;min-width:78px;min-height:78px}
+.hint{color:var(--y);font-weight:600;margin:0}
+.bin{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);max-width:1500px;margin:0 auto}
+.bic svg{width:96px;height:96px}
+.bin h2{font-size:clamp(48px,6vw,88px);line-height:.95;margin:6px 0 10px;font-weight:800}
+.bd{font-size:clamp(19px,1.7vw,24px);margin:0 0 18px;max-width:60ch}
+.bin h3{font-size:30px;margin:0 0 6px;color:var(--y)}
+.rules{font-size:clamp(19px,1.7vw,25px);padding-left:1.3em;margin:0;display:grid;gap:8px}
+.br{background:var(--pan);border-radius:18px;padding:22px;align-self:start;display:grid;gap:16px}
+dl{margin:0;display:grid;gap:4px}
+dt{font:700 22px/1.1 'Barlow Condensed',sans-serif;color:var(--y);margin-top:8px}
+dd{margin:0;font-size:17px}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+.big{font-size:22px;min-height:60px;padding:0 28px}
+#stage{position:fixed;inset:0;z-index:20;background:var(--sbg,var(--bg));color:var(--sfg,#fff);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;transition:background-color .12s}
+#stage>svg{position:absolute;inset:0;width:100%;height:100%;opacity:.16;pointer-events:none}
+.shead,.smain,.sbar{position:relative}
+.shead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px max(2vw,14px)}
+.shead b{font:800 clamp(22px,2.4vw,36px)/1 'Barlow Condensed',sans-serif;margin-right:auto}
+.shead button{border-color:currentColor}
+.ring{position:relative;width:clamp(64px,7vw,110px);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}
+.ring .rb{stroke:currentColor;opacity:.22}
+.ring #rf{stroke:currentColor;stroke-linecap:round}
+#ssec{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(26px,3vw,46px) 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.ring.off{visibility:hidden}
+.smain{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 max(2vw,14px);gap:clamp(4px,1.4vh,16px)}
+#slab{font:700 clamp(24px,3.6vw,60px)/1.05 'Barlow Condensed',sans-serif}
+#sbig{font:800 clamp(56px,min(11vw,19vh),230px)/.95 'Barlow Condensed',sans-serif;text-wrap:balance;max-width:96vw;overflow-wrap:anywhere}
+#sbig.long{font-size:clamp(44px,min(7vw,13vh),150px)}
+#sbig.huge{font-size:clamp(110px,min(26vw,42vh),520px)}
+#sbig.qq{font-size:clamp(30px,min(4.6vw,8vh),84px);line-height:1.05;max-width:min(1400px,96vw)}
+#ssub{font:600 clamp(20px,2.8vw,46px)/1.2 Barlow,sans-serif;max-width:min(1500px,96vw);text-wrap:balance}
+#slab{order:-2}
+#sbig.qq{order:-1}
+#slab:empty,#sbig:empty,#ssub:empty,#sx:empty{display:none}
+#sx{display:flex;justify-content:center;max-width:100%}
+.fig{height:min(30vh,300px);width:auto;overflow:visible;color:inherit}
+.fig line{stroke:currentColor;stroke-width:7;stroke-linecap:round}
+.fig circle{fill:currentColor}
+.fig .al,.fig .ar{transform-origin:50px 34px}
+.fig .ll,.fig .lr{transform-origin:50px 72px}
+.fig .who{transform-origin:50px 120px}
+.jack .al{animation:jl .45s ease-in-out infinite alternate}
+.jack .ar{animation:jr .45s ease-in-out infinite alternate}
+.jack .ll{animation:kl .45s ease-in-out infinite alternate}
+.jack .lr{animation:kr .45s ease-in-out infinite alternate}
+@keyframes jl{from{transform:rotate(15deg)}to{transform:rotate(165deg)}}
+@keyframes jr{from{transform:rotate(-15deg)}to{transform:rotate(-165deg)}}
+@keyframes kl{from{transform:rotate(3deg)}to{transform:rotate(24deg)}}
+@keyframes kr{from{transform:rotate(-3deg)}to{transform:rotate(-24deg)}}
+.run .al,.run .lr{animation:sw .3s ease-in-out infinite alternate}
+.run .ar,.run .ll{animation:sw .3s ease-in-out infinite alternate-reverse}
+@keyframes sw{from{transform:rotate(38deg)}to{transform:rotate(-38deg)}}
+.squat .who{animation:sq .8s ease-in-out infinite alternate}
+.squat .al,.squat .ar{transform:rotate(-85deg)}
+@keyframes sq{to{transform:scaleY(.7)}}
+.climb .who{transform:translate(22px,6px) rotate(-66deg) scale(.82)}
+.climb .al,.climb .ar{transform:rotate(66deg)}
+.climb .ll{animation:kn .32s ease-in-out infinite alternate}
+.climb .lr{animation:kn .32s ease-in-out infinite alternate-reverse}
+@keyframes kn{from{transform:rotate(-75deg)}to{transform:rotate(8deg)}}
+.plank .who{transform:translate(24px,8px) rotate(-78deg) scale(.82)}
+.plank .al{transform:rotate(78deg)}
+.plank .ar{animation:tap .6s ease-in-out infinite alternate}
+@keyframes tap{from{transform:rotate(78deg)}to{transform:rotate(-10deg)}}
+.atom{height:min(52vh,600px);width:auto;max-width:94vw}
+.atom text{font:800 150px 'Barlow Condensed',sans-serif;fill:#111}
+.atom .orb{animation:spin 6s linear infinite;transform-origin:300px 300px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.eye{height:min(44vh,440px);width:auto;max-width:94vw}
+.eye .iris{animation:look 2.4s ease-in-out infinite}
+@keyframes look{0%,100%{transform:translateX(-50px)}50%{transform:translateX(50px)}}
+.dice{display:flex;flex-wrap:wrap;gap:clamp(12px,2vw,30px);justify-content:center}
+.die{background:#fff;color:var(--bg);border-radius:28px;padding:clamp(14px,2vw,30px) clamp(20px,3vw,44px);font:800 clamp(40px,min(7vw,12vh),130px)/1 'Barlow Condensed',sans-serif;box-shadow:0 10px 0 rgba(0,0,0,.25);min-width:min(40vw,240px)}
+.rolling .die{animation:shake .18s infinite alternate}
+@keyframes shake{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-6px)}}
+.badge{display:inline-block;border-radius:16px;padding:8px 26px;font:800 clamp(28px,4vw,64px)/1.1 'Barlow Condensed',sans-serif}
+.reel{display:grid;gap:14px;justify-items:center}
+.joker{background:#fff;color:#111;border-radius:22px;padding:22px 40px;font:800 clamp(40px,7vw,120px)/1 'Barlow Condensed',sans-serif;animation:pop .5s ease-out}
+@keyframes pop{from{transform:rotateY(90deg) scale(.6)}}
+.stations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1vw,14px);width:min(1500px,96vw)}
+.st{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:10px 12px;text-align:left;font:700 clamp(18px,2vw,32px)/1.1 'Barlow Condensed',sans-serif}
+.st i{font-style:normal;display:block;color:var(--y);font-size:.8em}
+.ans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1vw,14px);width:min(1500px,96vw)}
+.an{border-radius:16px;padding:12px 18px;font:700 clamp(22px,3vw,50px)/1.1 'Barlow Condensed',sans-serif;text-align:left;transition:opacity .3s}
+.an i{display:block;font-style:normal;font-size:.5em;opacity:.85}
+.an.dim{opacity:.15}
+.fin{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.fin button{font:800 clamp(24px,3vw,48px) 'Barlow Condensed',sans-serif;min-height:84px;padding:0 30px;border:0}
+.fin button:disabled{opacity:.85;cursor:default;outline:4px solid #fff;outline-offset:-8px}
+.bx{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vh,20px)}
+.cnt{display:flex;gap:clamp(6px,1vw,12px);flex-wrap:wrap;justify-content:center}
+.cnt span{width:clamp(42px,5vw,84px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:3px solid currentColor;font:800 clamp(22px,3vw,46px) 'Barlow Condensed',sans-serif}
+.cnt span.on{background:var(--y);color:#111;border-color:var(--y)}
+.endb{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.sbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px max(2vw,14px) 14px;background:rgba(0,0,0,.22)}
+.sbar .tm{display:flex;flex:1 1 170px;border-radius:12px;overflow:hidden}
+.sbar .tm button{border:0;border-radius:0;font:800 clamp(20px,2vw,32px) 'Barlow Condensed',sans-serif;color:inherit}
+.sbar .tm .tp{flex:1;justify-content:space-between}
+.sbar .tm .tmn{background:rgba(0,0,0,.18);min-width:52px}
+.sbar .ein{flex:1 1 170px;background:#fff;color:var(--bg);border:0;font:800 clamp(20px,2vw,32px) 'Barlow Condensed',sans-serif;border-radius:12px}
+#pz{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);font:800 clamp(60px,12vw,200px) 'Barlow Condensed',sans-serif;color:#fff;pointer-events:none}
+#stage.paused #pz{display:grid}
+.ph{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+.ph h2{margin:0 auto 0 0;font-size:clamp(40px,5vw,64px);line-height:1}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:14px}
+.pt{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--pan);border:2px solid rgba(255,255,255,.3);border-radius:14px;padding:8px;min-height:100px}
+.pt b{font:800 40px/1 'Barlow Condensed',sans-serif}
+.pt small{font-size:14px;color:var(--mut);min-height:1.3em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt span{font-weight:700;color:var(--y)}
+.pt input{width:100%;height:40px;font-size:16px}
+.pod{display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,2vw,30px);height:44vh;margin:20px 0}
+.pod div{flex:0 1 200px;border-radius:16px 16px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:14px;font:800 clamp(28px,4vw,60px)/1 'Barlow Condensed',sans-serif;min-height:80px}
+.pod small{font-size:.5em;margin-top:6px}
+.podw{max-width:1100px;margin:0 auto;text-align:center;display:grid;gap:10px;justify-items:center}
+.podw .top5{width:min(520px,100%);text-align:left}
+@media(max-width:900px){.bin{grid-template-columns:minmax(0,1fr)}.stations{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.card{grid-template-columns:56px minmax(0,1fr)}.ic svg{width:56px;height:56px}.shead button{padding:0 10px}.ans{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="court" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-width="6"><rect x="80" y="80" width="1440" height="740"/><line x1="800" y1="80" x2="800" y2="820"/><circle cx="800" cy="450" r="110"/><path d="M80 220 Q310 250 310 450 Q310 650 80 680"/><path d="M1520 220 Q1290 250 1290 450 Q1290 650 1520 680"/><path d="M80 160 Q400 200 400 450 Q400 700 80 740" stroke-dasharray="26 22"/><path d="M1520 160 Q1200 200 1200 450 Q1200 700 1520 740" stroke-dasharray="26 22"/></g><g fill="none" stroke="#ffd400" stroke-width="6"><rect x="350" y="200" width="900" height="500"/><line x1="650" y1="200" x2="650" y2="700"/><line x1="950" y1="200" x2="950" y2="700"/></g></symbol></svg>
+<svg id="floor" aria-hidden="true"><use href="#court" width="100%" height="100%"/></svg>
+<input type="file" id="fMus" class="vh" accept="audio/*" multiple>
+<main>
+<header class="band top">
+<div><h1>Bewegungsarena</h1><p class="lead">Animationsspiele für den Hallenbildschirm: Kondition, Schnelligkeit, Koordination, Fangen, Verstecken, Abwerfen, Musik und Wissen – für Gruppen bis 30.</p></div>
+<div class="tools"><button class="chipk" id="bSetup"></button><button id="bSnd" aria-pressed="true">Signaltöne an</button><button id="bFs">Vollbild</button></div>
+</header>
+<section class="band board" id="board" aria-label="Punktetafel">
+<div id="teams" style="display:contents"></div>
+<div class="boardx"><button class="pri" id="bPod">Siegerehrung</button><button id="bReset">Teampunkte auf 0</button></div>
+<div class="panels">
+<div class="pnl"><div class="row" style="justify-content:space-between"><h2>Einzelwertung</h2><button class="pri" id="bPpl">Einzelpunkte vergeben</button></div><ol class="top5" id="top5"></ol><div class="row"><button id="bPplR">Einzelpunkte auf 0</button><span class="small">Nummern statt Namen. Spitznamen bleiben nur auf diesem Laptop.</span></div></div>
+<div class="pnl" id="musP"><h2>Musik</h2>
+<div class="seg" data-src-group><button data-src="list">Eigene Titel</button><button data-src="beat">Hallen-Beat</button><button data-src="off">Aus</button></div>
+<div class="row"><label class="btnl" for="fMus">Titel vom Laptop wählen</label><button id="mPlay">Abspielen</button><button id="mNext">Nächster Titel</button></div>
+<div class="row"><label class="lbl" for="mVol"><span>Lautstärke</span><input type="range" id="mVol" min="0" max="1" step=".05"></label><label class="lbl" for="mBpm"><span>Beat-Tempo <span id="mBpmV"></span> BPM</span><input type="range" id="mBpm" min="90" max="160" step="2"></label></div>
+<label class="row" for="mAuto" style="flex-wrap:nowrap"><input type="checkbox" id="mAuto"> Automatik: Musik läuft in Bewegungsphasen, stoppt bei Kommandos und wird bei Ansagen leiser</label>
+<ol class="tl" id="mList"></ol>
+<p class="small">Titel werden nur in diesem Browser abgespielt und nirgends hochgeladen. Nach dem Neuladen der Seite neu wählen. Ton läuft über den Laptop-Ausgang, also auch über die angeschlossene Box.</p></div>
+</div>
+</section>
+<section class="band" style="padding-top:0">
+<div class="chips" id="chips" role="group" aria-label="Kategorie"></div>
+<div class="grid" id="grid"></div>
+<footer><p>Tastatur: <kbd>Leertaste</kbd> Pause · <kbd>→</kbd> Weiter · <kbd>Esc</kbd> Beenden · <kbd>1</kbd>–<kbd>4</kbd> Teampunkt · <kbd>Umschalt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> Punkt abziehen · <kbd>E</kbd> Einzelpunkte (Nummer tippen, Enter) · <kbd>M</kbd> Musik an/aus · <kbd>F</kbd> Vollbild. Nicht-Mitturnende können Laptop und Punktevergabe übernehmen.</p></footer>
+</section>
+</main>
+<div class="ov band" id="setup" hidden></div>
+<div class="ov band" id="brief" hidden></div>
+<div class="ov band" id="podium" hidden></div>
+<div class="ov band" id="ppl" hidden>
+<div class="ph"><h2>Einzelpunkte</h2><label class="lbl" for="pIn">Nummer, dann Enter<input type="number" id="pIn" min="1" max="40" inputmode="numeric"></label><div class="seg" id="pMode"><button data-m="1" aria-pressed="true">+1</button><button data-m="3" aria-pressed="false">+3</button><button data-m="-1" aria-pressed="false">−1</button><button data-m="n" aria-pressed="false">Spitznamen</button></div><button class="pri" id="pX">Fertig</button></div>
+<p class="small">Tippe auf eine Nummer (Leibchen- oder Kartennummer). Das Spiel läuft im Hintergrund weiter.</p>
+<div class="pg" id="pg"></div>
+</div>
+<div id="stage" hidden>
+<svg aria-hidden="true"><use href="#court" width="100%" height="100%"/></svg>
+<div class="shead"><b id="sgame"></b><div class="ring" id="ring"><svg viewBox="0 0 120 120"><circle class="rb" cx="60" cy="60" r="52"/><circle id="rf" cx="60" cy="60" r="52"/></svg><span id="ssec"></span></div><button id="bMus">Musik</button><button id="bPause">Pause</button><button id="bSkip">Weiter</button><button id="bEnd">Beenden</button></div>
+<div class="smain" aria-live="polite"><div id="slab"></div><div id="sx"></div><div id="sbig"></div><div id="ssub"></div></div>
+<div class="sbar" id="sbar"></div>
+<div id="pz">PAUSE</div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.random()*(b-a);
+const RI=(a,b)=>Math.floor(R(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>a.slice().sort(()=>Math.random()-.5);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TEAMS=[{n:'Rot',c:'#ff4a3d',f:'#fff'},{n:'Gelb',c:'#ffd400',f:'#1a1500'},{n:'Grün',c:'#2bd46a',f:'#05230f'},{n:'Blau',c:'#7cc8ff',f:'#06223d'}];
+const COL=[{n:'ROT',c:'#ff4a3d',t:'#fff',a:'roten'},{n:'GELB',c:'#ffd400',t:'#1a1500',a:'gelben'},{n:'GRÜN',c:'#2bd46a',t:'#05230f',a:'grünen'},{n:'BLAU',c:'#7cc8ff',t:'#06223d',a:'blauen'}];
+let S={scores:[0,0,0,0],teams:4,n:26,g:7,sound:true,pp:Array(40).fill(0),nick:Array(40).fill('')};
+const save=()=>{try{localStorage.setItem('bewegungsarena',JSON.stringify(S))}catch(e){}};
+const N=()=>Math.min(40,Math.max(4,+S.n||26));
+
+/* ---------- Klassenstufe ---------- */
+const GF={5:.6,6:.7,7:.8,8:.9,9:1,10:1,11:1.1,12:1.2,13:1.2};
+const B=()=>S.g<=6?0:S.g<=8?1:S.g<=10?2:3;
+const t=s=>s.replace(/\{(\d+)\}/g,(_,n)=>Math.max(1,Math.round(n*GF[S.g])));
+const lvl=a=>a.filter(x=>(typeof x==='string'?0:x.b||0)<=B());
+const pk=a=>{const x=pick(lvl(a));return t(typeof x==='string'?x:x.x)};
+const NOTE=['kürzere Belastungen, weniger Wiederholungen, einfache Rechnungen und Quizfragen','mittlere Wiederholungszahlen, Rechnen mit Minus und Mal, Quiz zu Sportwissen','volle Wiederholungszahlen, schwierigere Aufgaben und Übungen','höhere Wiederholungszahlen, anspruchsvolle Übungen, Quiz mit Sporttheorie (Trainingslehre)'];
+
+/* ---------- Inhalte ---------- */
+const EX=[{n:'Hampelmann',a:'jack'},{n:'Mountain Climber',a:'climb'},{n:'Kniebeugen',a:'squat'},{n:'Skippings',a:'run'},{n:'Lockerer Lauf',a:'run'},{n:'Seitgalopp',a:'run'},{n:'Hopserlauf',a:'run'},{n:'Strecksprünge',a:'squat'},{n:'Anfersen',a:'run'},{n:'Schulterklopfer im Stütz',a:'plank',b:1},{n:'Rückwärtslaufen',a:'run'},{n:'Hampelmann mit Klatschen',a:'jack'},{n:'Squat-Jacks',a:'jack',b:2}];
+const XT=[{x:'{5} Burpees',b:1},'{10} Hampelmänner','Eine Hallenrunde laufen','{6} Liegestütze (Knie erlaubt)','{20} s Wandsitzen','{10} Strecksprünge','Krebsgang bis zur Mittellinie',{x:'{8} Kniebeugen mit Sprung',b:1},'{15} s Unterarmstütz'];
+const GT=['Im Kreis Hände fassen, {10} Kniebeugen im Takt','Gemeinsam bis 20 zählen, jeder sagt eine Zahl','Die ganze Gruppe darf nur noch 4 Füße am Boden haben','Gemeinsam {15} s Unterarmstütz im Stern','Alle hintereinander: Raupe bis zur Wand und zurück'];
+const MOVE=[{n:'Traben',a:'run'},{n:'Hopserlauf',a:'run'},{n:'Anfersen',a:'run'},{n:'Seitgalopp',a:'run'},{n:'Skippings',a:'run'},{n:'Rückwärtslaufen',a:'run'},{n:'Hampelmann im Gehen',a:'jack'}];
+const HOW=['rückwärts laufen','im Seitgalopp','im Hopserlauf','im Bärengang auf allen vieren','zu zweit an der Hand','auf einem Bein hüpfend – nur die letzten 3 m'];
+const XT2=['{5} Strecksprünge','{5} Liegestütze','{10} Hampelmänner','Bärengang einmal ums Hütchen',{x:'{5} Burpees',b:1},'{10} Skippings pro Bein'];
+const FM=[{n:'Versteinern',r:'Gefangene erstarren in der Grätsche – erlöst wird durch Durchkrabbeln'},{n:'Kettenfangen',r:'Gefangene fassen den Fänger an – ab 4 Personen teilt sich die Kette'},{n:'Schwänzchenfangen',r:'Alle stecken ein Band hinten in den Hosenbund – Fänger sammeln Bänder'},{n:'Hockfangen',r:'In der Hocke bist du sicher – aber höchstens 3 Sekunden'},{n:'Krankenhaus',r:'Abgeschlagen? Hand auf die Stelle. Beim dritten Mal: 5 Hampelmänner, dann geheilt'},{n:'Pärchenfangen',r:'Alle laufen zu zweit an der Hand – auch die Fänger'},{n:'Bananenfangen',r:'Gefangene werden zur Banane (Arme hoch) – zwei Mitspieler schälen sie frei'}];
+const PT=['Gehen und tief durchatmen','Waden dehnen an der Wand','Storch: Oberschenkel vorne dehnen','Arme vorwärts und rückwärts kreisen','Seitbeuge links und rechts','Schultern lockern, Trinkpause'];
+const JK=[{n:'Schwache Hand',r:'Geworfen wird nur mit der schwächeren Hand'},{n:'Aufsetzer',r:'Nur Treffer nach einmal Aufticken zählen'},{n:'Rettungsball',r:'Wer einen Ball fängt, holt einen Abgeworfenen zurück ins Feld'},{n:'Beintreffer',r:'Nur Treffer unterhalb der Hüfte zählen'},{n:'Einbein-Wurf',r:'Werfen nur auf einem Bein stehend'},{n:'Doppelball',r:'Zwei zusätzliche Softbälle kommen ins Spiel'},{n:'Geheime Königin',r:'Jedes Team bestimmt heimlich eine Königin – ihr Treffer bringt 3 Punkte'},{n:'Hütchen-Joker',r:'Wer ein Hütchen im Gegnerfeld abwirft, holt alle Abgeworfenen zurück'},{n:'Neustart',r:'Alle sind wieder im Feld – die Teams tauschen die Seite'},{n:'Zeitlupe',r:'Im Feld nur Gehen erlaubt, geworfen wird normal'}];
+const CMD=['Linke Hand ans rechte Ohr','Auf einem Bein stehen','Hinsetzen','Einmal um die eigene Achse drehen','Beide Hände auf den Boden','3 Hampelmänner','Rücken an Rücken mit einem Partner','Auf die Zehenspitzen','Hände auf die Knie, Kopf hoch','Mit beiden Füßen auf eine Linie','Klatschen über dem Kopf','Rechtes Knie hoch, linker Ellenbogen dran','Hinlegen auf den Bauch','5 Schritte rückwärts','Arme wie ein Flugzeug','Partner abklatschen – High Five','Hocke, dann Strecksprung','Augen zu, auf einem Bein'];
+const TRAP=['Kapitän sag:','Der Kapitän sagt nicht:','Matrose sagt:','Kapitän fragt:','Kaptän sagt:'];
+const JUG=[['Hochwerfen – klatschen – fangen','Prellen rechts, links im Wechsel','Ball um die Hüfte kreisen','Hochwerfen, Boden berühren, fangen','Unter dem Bein durchwerfen und fangen','Im Bogen über den Kopf von Hand zu Hand'],['Hochwerfen – 2× klatschen – fangen','Prellen mit links auf einem Bein','Hochwerfen, hinsetzen, aufstehen, fangen','Zwei Bälle gleichzeitig hoch und fangen','Hochwerfen, ganze Drehung, fangen','Mit Partner: zwei Bälle gleichzeitig zuwerfen'],['Zwei Bälle in einer Hand jonglieren','Kaskade mit 3 Bällen','Ein Ball prellen, einer hochwerfen','Hinter dem Rücken über die Schulter werfen, vorne fangen','Auf der Linie gehen und zwei Bälle prellen','Auf einem Bein: Ball unter dem Knie durchwerfen']];
+const STN=['Seilspringen','Liegestütz (Knie erlaubt)','Pendelsprint Hütchen 5 m','Wandsitzen','Mountain Climber','Bank-Steigen','Medizinball an die Wand','Unterarmstütz'];
+const DIE=[{n:'Kniebeugen',a:'squat'},{n:'Hampelmänner',a:'jack'},{n:'Mountain Climber',a:'climb',t:1},{n:'Unterarmstütz',a:'plank',t:1},{n:'Strecksprünge',a:'squat'},{n:'Skippings',a:'run',t:1}];
+const DANCE=[{n:'Freestyle tanzen',a:'jack'},{n:'Roboter-Tanz',a:'squat'},{n:'Laufen im Takt',a:'run'},{n:'Hampelmann im Takt',a:'jack'},{n:'Seitgalopp',a:'run'},{n:'Skippings',a:'run'},{n:'Hopserlauf',a:'run'}];
+const STAT=[{n:'Flamingo',r:'Auf einem Bein, Arme ausgebreitet'},{n:'Stern',r:'Arme und Beine weit gegrätscht'},{n:'Flieger',r:'Standwaage: Oberkörper vor, ein Bein nach hinten'},{n:'Sitzende Statue',r:'Wandsitz ohne Wand: Knie gebeugt, Arme nach vorn'},{n:'Denker',r:'In der Hocke, Kinn auf die Faust'},{n:'Bogenschütze',r:'Ausfallschritt und Bogen spannen'},{n:'Brücke',r:'Rückenlage, Hüfte hoch, nur Füße und Schultern am Boden',b:1},{n:'Seitstütz',r:'Seitlicher Unterarmstütz, Körper gerade',b:1},{n:'Blinder Flamingo',r:'Auf einem Bein mit geschlossenen Augen',b:2}];
+const BEATX=[[{n:'Hampelmann',a:'jack'},{n:'Kniebeugen im Takt',a:'squat'},{n:'Skippings',a:'run'},{n:'Seitschritt mit Klatschen',a:'jack'},{n:'Anfersen',a:'run'},{n:'Arme kreisen im Takt',a:'jack'}],[{n:'Kniebeuge + Strecksprung auf 8',a:'squat'},{n:'Mountain Climber',a:'climb'},{n:'Hampelmann über Kreuz',a:'jack'},{n:'Ausfallschritte im Wechsel',a:'squat'},{n:'Skippings mit Armzug',a:'run'},{n:'Schulterklopfer im Stütz',a:'plank'}],[{n:'Burpee auf 8',a:'squat'},{n:'Sprung-Ausfallschritte',a:'squat'},{n:'Mountain Climber schnell',a:'climb'},{n:'Plank-Jacks',a:'plank'},{n:'Squat-Jacks',a:'jack'},{n:'Sprint auf der Stelle',a:'run'}]];
+const STF=[{n:'Slalom-Sprint',r:'Slalom um 5 Hütchen, um das Wende-Hütchen, gerade zurück, abklatschen'},{n:'Ball-Prell-Staffel',r:'Ball prellend um das Wende-Hütchen und zurück, Ball übergeben'},{n:'Tunnelball',r:'Ball durch die gegrätschten Beine nach hinten, der Letzte sprintet nach vorn'},{n:'Rückwärts-Staffel',r:'Rückwärts bis zum Wende-Hütchen, vorwärts zurück'},{n:'Hütchen-Umsetzer',r:'Ein Hütchen zur Gegenlinie tragen, der Nächste holt es zurück'},{n:'Bärengang-Staffel',r:'Auf allen vieren bis zur Mittellinie, dann Sprint ums Wende-Hütchen und zurück'},{n:'Schubkarre',r:'Zu zweit: einer läuft auf den Händen bis zur Mittellinie, dann Wechsel',b:1},{n:'Sprint mit Zusatz',r:'Sprint zum Wende-Hütchen, dort {5} Liegestütze, zurück sprinten',b:1},{n:'Medizinball-Sprint',r:'Medizinball vor der Brust tragen, ums Wende-Hütchen und zurück',b:2},{n:'Hindernis-Staffel',r:'Über 3 niedrige Hindernisse (Kastendeckel, Bananenkisten) hin und zurück'}];
+const PARTS=['KOPF','SCHULTERN','KNIE','ZEHEN','HÜFTE','NASE','OHREN','BAUCH'];
+const PTRAP=['BALLETT','BAUM','BALD','HALL','BAD','BALKON'];
+const QZ=[[
+['Wie viele Spieler hat eine Fußballmannschaft auf dem Feld?','11','9','7','12'],
+['Welches Organ pumpt das Blut durch den Körper?','Herz','Lunge','Leber','Magen'],
+['Wie viele Ringe hat die olympische Flagge?','5','4','6','7'],
+['Was machst du vor dem Sport, um Verletzungen vorzubeugen?','Aufwärmen','Viel essen','Lange sitzen','Nichts'],
+['Wie viele Spieler stehen beim Volleyball pro Team auf dem Feld?','6','5','7','4'],
+['Wie lang ist ein Marathon ungefähr?','42 km','10 km','21 km','100 km'],
+['In welcher Sportart gibt es einen „Korbleger“?','Basketball','Handball','Volleyball','Tennis'],
+['Was trinkst du beim Sport am besten?','Wasser','Cola','Energydrink','Milchshake'],
+['Wie viele Punkte zählt ein Wurf von hinter der Dreierlinie im Basketball?','3','2','1','4'],
+['Was passiert mit deinem Puls, wenn du sprintest?','Er steigt','Er sinkt','Er bleibt gleich','Er stoppt'],
+['Wie viele Spieler hat eine Handballmannschaft auf dem Feld (mit Torwart)?','7','6','5','11'],
+['Welcher Körperteil darf beim Fußball (außer Torwart) den Ball nicht spielen?','Hand','Kopf','Brust','Knie']],[
+['Wie hoch ist der Ruhepuls bei Jugendlichen ungefähr?','60–80 Schläge/min','30–40 Schläge/min','120–140 Schläge/min','160–180 Schläge/min'],
+['Wofür steht das P in der PECH-Regel bei Sportverletzungen?','Pause','Puls','Pflaster','Power'],
+['Wie viele Gewinnsätze braucht man im Hallenvolleyball?','3','2','4','5'],
+['Welche Fähigkeit trainierst du beim Balancieren auf einer Linie?','Gleichgewicht','Maximalkraft','Ausdauer','Beweglichkeit'],
+['Faustformel für die maximale Herzfrequenz?','220 minus Lebensalter','180 minus Lebensalter','200 plus Lebensalter','100 plus Lebensalter'],
+['Wie lange dauert ein Viertel im Basketball (FIBA)?','10 Minuten','12 Minuten','15 Minuten','20 Minuten'],
+['Welche Muskeln arbeiten beim Liegestütz hauptsächlich?','Brust und Trizeps','Bizeps und Waden','Waden und Po','Nacken und Schienbein'],
+['Was hilft bei Seitenstechen am ehesten?','Tempo reduzieren, ruhig ausatmen','Schneller laufen','Sofort viel trinken','Luft anhalten'],
+['Was ist Ausdauer?','Belastung lange durchhalten können','Schnell reagieren können','Viel Gewicht heben können','Weit dehnen können'],
+['Was zählt im Handball als Schrittfehler?','Mehr als 3 Schritte mit Ball','Prellen im Laufen','Pass zum Torwart','Wurf aus dem Sprung'],
+['Wofür steht das E in der PECH-Regel?','Eis (Kühlen)','Erste Hilfe rufen','Entspannen','Eincremen'],
+['Wie viele Spieler hat ein Basketballteam gleichzeitig auf dem Feld?','5','6','4','7']],[
+['Was beschreibt die Superkompensation?','Leistungsanstieg über das Ausgangsniveau nach Erholung','Leistungsabfall durch Übertraining','Ausgleich von Flüssigkeitsverlust','Muskelkater nach Belastung'],
+['Welche Energiebereitstellung dominiert beim 100-m-Sprint?','Anaerob-alaktazid','Aerob über Fette','Aerob über Kohlenhydrate','Anaerob über Eiweiß'],
+['Was gehört NICHT zu den Belastungskomponenten?','Motivation','Intensität','Dauer','Dichte'],
+['Was bezeichnet die Belastungsdichte?','Verhältnis von Belastung zu Pause','Höhe der Belastung','Anzahl der Trainingseinheiten pro Jahr','Gewicht der Hantel'],
+['Welcher Muskelfasertyp ist für Sprints entscheidend?','Schnell zuckende Fasern (FT, Typ II)','Langsam zuckende Fasern (ST, Typ I)','Glatte Muskulatur','Herzmuskulatur'],
+['Was misst der Cooper-Test?','Laufstrecke in 12 Minuten','Zeit für 1000 m','Sprungweite aus dem Stand','Liegestütze in 1 Minute'],
+['Bei welchem Stoffwechselweg entsteht vor allem Laktat?','Anaerobe Glykolyse','Fettverbrennung','Kreatinphosphat-Spaltung','Eiweißaufbau'],
+['Welche Kraftfähigkeit ist beim Absprung im Weitsprung entscheidend?','Schnellkraft bzw. Reaktivkraft','Kraftausdauer','Statische Haltekraft','Griffkraft'],
+['Welche gehört zu den koordinativen Fähigkeiten?','Differenzierungsfähigkeit','Kraftausdauer','Maximalkraft','Grundlagenausdauer'],
+['Was besagt das Prinzip der progressiven Belastungssteigerung?','Belastung schrittweise erhöhen','Immer gleich trainieren','Nur einmal pro Monat trainieren','Pausen ganz weglassen'],
+['Was ist ein Merkmal der Grundlagenausdauer-Methode „Dauermethode“?','Lange Belastung ohne Pause bei mittlerer Intensität','Kurze Sprints mit langen Pausen','Maximale Last mit wenigen Wiederholungen','Belastung nur im Wettkampf'],
+['Welches Hormon wird bei Stress und Belastung vermehrt ausgeschüttet?','Adrenalin','Insulin','Melatonin','Oxytocin']]];
+
+/* ---------- Bilder ---------- */
+const fig=a=>`<svg class="fig ${a}" viewBox="0 0 100 130" aria-hidden="true"><g class="who"><circle cx="50" cy="15" r="11"/><line x1="50" y1="28" x2="50" y2="72"/><line class="al" x1="50" y1="34" x2="50" y2="64"/><line class="ar" x1="50" y1="34" x2="50" y2="64"/><line class="ll" x1="50" y1="72" x2="50" y2="118"/><line class="lr" x1="50" y1="72" x2="50" y2="118"/></g></svg>`;
+const atomSvg=(k,txt)=>{let d='';for(let i=0;i<k;i++){const a=i/k*Math.PI*2;d+=`<circle cx="${300+250*Math.cos(a)}" cy="${300+250*Math.sin(a)}" r="34" fill="#111"/>`}return `<svg class="atom" viewBox="0 0 600 600" aria-hidden="true"><circle cx="300" cy="300" r="250" fill="none" stroke="#111" stroke-width="6" stroke-dasharray="14 16"/><g class="orb">${d}</g><text x="300" y="300" text-anchor="middle" dominant-baseline="central" ${txt.length>2?'font-size="110"':''}>${txt}</text></svg>`};
+const eye=s=>{if(s===0){const P=[[40,110],[200,200],[360,110]];let l='';[.14,.3,.5,.7,.86].forEach(q=>{const x=(1-q)**2*P[0][0]+2*q*(1-q)*P[1][0]+q*q*P[2][0],y=(1-q)**2*P[0][1]+2*q*(1-q)*P[1][1]+q*q*P[2][1];l+=`<line x1="${x}" y1="${y}" x2="${x+(q-.5)*30}" y2="${y+34}"/>`});return `<svg class="eye" viewBox="0 0 400 260" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"><path d="M40 110 Q200 200 360 110"/>${l}</g><text x="300" y="60" fill="#fff" font-size="48" font-weight="800" font-family="Barlow Condensed">z z z</text></svg>`}
+ const h=s===1?70:6,lo=s===1?170:234,r=s===1?34:66;return `<svg class="eye" viewBox="0 0 400 260" aria-hidden="true"><defs><clipPath id="ec"><path d="M24 120 Q200 ${h} 376 120 Q200 ${lo} 24 120Z"/></clipPath></defs><path d="M24 120 Q200 ${h} 376 120 Q200 ${lo} 24 120Z" fill="#fff" stroke="#111" stroke-width="10"/><g clip-path="url(#ec)"><g class="iris"><circle cx="200" cy="120" r="${r}" fill="#1546b0"/><circle cx="200" cy="120" r="${r*.45}" fill="#111"/><circle cx="${200+r*.3}" cy="${120-r*.3}" r="${r*.15}" fill="#fff"/></g></g></svg>`};
+const stations=rest=>`<div class="stations">${STN.map((s,i)=>`<div class="st"><i>Station ${i+1}${rest?' → '+(i+2>STN.length?1:i+2):''}</i>${s}</div>`).join('')}</div>`;
+const ans=(q,ord,hi)=>`<div class="ans">${ord.map((o,pos)=>`<div class="an${hi>=0&&pos!==hi?' dim':''}" style="background:${COL[pos].c};color:${COL[pos].t}"><i>Ecke ${COL[pos].n}</i>${esc(q[o+1])}</div>`).join('')}</div>`;
+const cone=(x,y,c)=>`<path d="M${x-10} ${y} L${x} ${y-28} L${x+10} ${y}Z" fill="${c}"/><rect x="${x-14}" y="${y}" width="28" height="5" rx="2" fill="${c}"/>`;
+const ICON={
+atom:`<svg viewBox="0 0 80 80"><g fill="none" stroke="#fff" stroke-width="3"><ellipse cx="40" cy="40" rx="32" ry="12"/><ellipse cx="40" cy="40" rx="32" ry="12" transform="rotate(60 40 40)"/><ellipse cx="40" cy="40" rx="32" ry="12" transform="rotate(-60 40 40)"/></g><circle cx="40" cy="40" r="8" fill="#ffd400"/><circle cx="72" cy="40" r="5" fill="#ffd400"/><circle cx="24" cy="12" r="5" fill="#ffd400"/><circle cx="56" cy="68" r="5" fill="#ffd400"/></svg>`,
+farben:`<svg viewBox="0 0 80 80">${cone(20,36,'#ff4a3d')+cone(58,36,'#ffd400')+cone(20,72,'#2bd46a')+cone(58,72,'#7cc8ff')}</svg>`,
+ampel:`<svg viewBox="0 0 80 80"><rect x="25" y="5" width="30" height="70" rx="9" fill="#0a1f52" stroke="#fff" stroke-width="3"/><circle cx="40" cy="22" r="8" fill="#ff4a3d"/><circle cx="40" cy="40" r="8" fill="#ffd400"/><circle cx="40" cy="58" r="8" fill="#2bd46a"/></svg>`,
+auge:`<svg viewBox="0 0 80 80"><path d="M5 40 Q40 6 75 40 Q40 74 5 40Z" fill="#fff"/><circle cx="45" cy="40" r="13" fill="#1546b0"/><circle cx="45" cy="40" r="6" fill="#111"/></svg>`,
+fang:`<svg viewBox="0 0 80 80"><circle cx="26" cy="40" r="13" fill="#ff4a3d"/><circle cx="60" cy="40" r="13" fill="#fff"/><path d="M2 29h10M0 40h9M2 51h10M41 31h4M40 40h5M41 49h4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`,
+voelker:`<svg viewBox="0 0 80 80"><circle cx="48" cy="40" r="23" fill="#ffd400"/><path d="M25 40h46M48 17v46M32 24q14 16 0 32M64 24q-14 16 0 32" stroke="#1546b0" stroke-width="3" fill="none"/><path d="M4 24h14M2 40h16M4 56h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`,
+kapitaen:`<svg viewBox="0 0 80 80"><path d="M12 48 Q40 10 68 48Z" fill="#fff"/><rect x="8" y="48" width="64" height="10" rx="5" fill="#ffd400"/><circle cx="40" cy="37" r="6" fill="#1546b0"/></svg>`,
+jongleur:`<svg viewBox="0 0 80 80"><path d="M14 68 Q40 80 66 68" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M20 40 Q40 0 60 40" stroke="#fff" stroke-dasharray="3 6" stroke-width="2.5" fill="none"/><circle cx="18" cy="44" r="9" fill="#ff4a3d"/><circle cx="40" cy="14" r="9" fill="#ffd400"/><circle cx="62" cy="44" r="9" fill="#2bd46a"/></svg>`,
+zirkel:`<svg viewBox="0 0 80 80">${[...Array(8)].map((_,i)=>{const a=i/8*Math.PI*2-Math.PI/2;return `<circle cx="${40+29*Math.cos(a)}" cy="${40+29*Math.sin(a)}" r="${i?6:8}" fill="${i?'#fff':'#ffd400'}"/>`}).join('')}<path d="M40 22 A18 18 0 1 1 22 40" fill="none" stroke="#ffd400" stroke-width="3"/><path d="M17 34 L22 42 L28 35" fill="none" stroke="#ffd400" stroke-width="3"/></svg>`,
+wuerfel:`<svg viewBox="0 0 80 80"><rect x="9" y="9" width="62" height="62" rx="13" fill="#fff"/>${[[25,25],[55,25],[40,40],[25,55],[55,55]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#1546b0"/>`).join('')}</svg>`,
+stopp:`<svg viewBox="0 0 80 80"><path d="M30 14v38" stroke="#fff" stroke-width="4"/><path d="M30 14l26-6v38" stroke="#fff" stroke-width="4" fill="none"/><ellipse cx="23" cy="54" rx="9" ry="7" fill="#fff"/><ellipse cx="49" cy="48" rx="9" ry="7" fill="#fff"/><rect x="50" y="56" width="24" height="20" rx="4" fill="#ff4a3d"/><rect x="57" y="61" width="4" height="10" fill="#fff"/><rect x="64" y="61" width="4" height="10" fill="#fff"/></svg>`,
+beat:`<svg viewBox="0 0 80 80">${[18,34,50,66].map((x,i)=>`<rect x="${x-6}" y="${[40,20,30,12][i]}" width="12" height="${[30,50,40,58][i]}" rx="4" fill="${i===1?'#ffd400':'#fff'}"/>`).join('')}</svg>`,
+staffel:`<svg viewBox="0 0 80 80"><rect x="8" y="30" width="44" height="14" rx="7" fill="#ffd400" transform="rotate(-20 30 37)"/><path d="M50 60h24M56 70h18M44 50h30" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`,
+quiz:`<svg viewBox="0 0 80 80"><rect x="6" y="6" width="32" height="32" rx="6" fill="#ff4a3d"/><rect x="42" y="6" width="32" height="32" rx="6" fill="#ffd400"/><rect x="6" y="42" width="32" height="32" rx="6" fill="#2bd46a"/><rect x="42" y="42" width="32" height="32" rx="6" fill="#7cc8ff"/><text x="40" y="52" text-anchor="middle" font-size="40" font-weight="800" fill="#0a1f52" font-family="Barlow Condensed">?</text></svg>`,
+kaiser:`<svg viewBox="0 0 80 80"><path d="M10 34l12 12 18-26 18 26 12-12-6 30H16Z" fill="#ffd400"/><circle cx="40" cy="70" r="7" fill="#fff"/></svg>`};
+
+/* ---------- Musik ---------- */
+let AC=null;
+const ac=()=>{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
+const M={src:'off',list:[],i:0,el:new Audio(),vol:.8,duck:1,bpm:124,auto:true,playing:false,last:1};
+M.el.addEventListener('ended',()=>{if(!M.list.length)return;M.i=(M.i+1)%M.list.length;loadTrack();if(M.playing)M.el.play().catch(()=>{});renderMus()});
+function loadTrack(){if(M.list.length){M.el.src=M.list[M.i].url;M.el.dataset.i=M.i}}
+let BG=null,bt=null,nextT=0,step=0,NB=null;
+const noise=()=>{if(!NB){const n=AC.sampleRate*.5;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}return NB};
+const env=(node,tt,v,d)=>{const g=AC.createGain();g.gain.setValueAtTime(v,tt);g.gain.exponentialRampToValueAtTime(.001,tt+d);node.connect(g);g.connect(BG)};
+const kick=tt=>{const o=AC.createOscillator();o.frequency.setValueAtTime(140,tt);o.frequency.exponentialRampToValueAtTime(42,tt+.15);env(o,tt,1,.3);o.start(tt);o.stop(tt+.32)};
+const nz=(tt,type,f,v,d)=>{const s=AC.createBufferSource();s.buffer=noise();const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;s.connect(fl);env(fl,tt,v,d);s.start(tt);s.stop(tt+d+.02)};
+const tone=(tt,type,f,v,d,lp)=>{const o=AC.createOscillator();o.type=type;o.frequency.value=f;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;o.connect(fl);env(fl,tt,v,d);o.start(tt);o.stop(tt+d+.02)};
+const ROOT=[55,55,65.41,49];
+function play16(s,bar,tt){const r=ROOT[bar%4];if(s%4===0)kick(tt);if(s===4||s===12)nz(tt,'bandpass',1500,.55,.18);if(s%2===0)nz(tt,'highpass',7000,s%4===2?.35:.18,.05);if([0,3,6,8,11,14].includes(s))tone(tt,'sawtooth',r*(s===8?2:1),.32,.18,520);if(s===2||s===10)[4,5,6].forEach(m=>tone(tt,'triangle',r*m,.06,.22,3000))}
+function sched(){const spb=60/M.bpm/4;while(nextT<AC.currentTime+.12){play16(step%16,Math.floor(step/16),nextT);nextT+=spb;step++}}
+function beatStart(){if(bt)return;ac();if(!BG){BG=AC.createGain();BG.connect(AC.destination)}nextT=AC.currentTime+.05;step=0;bt=setInterval(sched,25)}
+function beatStop(){clearInterval(bt);bt=null}
+function setVol(){M.el.volume=Math.min(1,M.vol*M.duck);if(BG)BG.gain.setTargetAtTime(M.vol*M.duck*.8,AC.currentTime,.05)}
+function musGo(v){if(M.src==='off')return;M.duck=v;if(M.src==='list'){if(!M.list.length)return;if(M.el.dataset.i!=M.i)loadTrack();M.el.play().catch(()=>{})}else beatStart();M.playing=true;setVol();renderMus()}
+function musStop(){M.el.pause();beatStop();M.playing=false;renderMus()}
+function musPhase(m){if(m==null||!M.auto)return;M.last=m;if(m===0)musStop();else musGo(m)}
+function setSrc(s){if(M.playing)musStop();M.src=s;renderMus()}
+function renderMus(){document.querySelectorAll('[data-src]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src===M.src));
+ const mp=$('#mPlay');if(mp)mp.textContent=M.playing?'Pause':'Abspielen';$('#mVol').value=M.vol;$('#mBpm').value=M.bpm;$('#mBpmV').textContent=M.bpm;$('#mAuto').checked=M.auto;
+ $('#mList').innerHTML=M.list.length?M.list.map((x,i)=>`<li class="${i===M.i?'cur':''}">${esc(x.name.replace(/\.[^.]+$/,''))}</li>`).join(''):'<li>Noch keine Titel gewählt. Ohne Titel spielt auf Wunsch der eingebaute Hallen-Beat.</li>';
+ $('#bMus').textContent=M.src==='off'?'Musik: aus':(M.playing?'Musik stopp':'Musik an');
+ const st=document.getElementById('setMus');if(st)st.textContent=M.src==='list'?`${M.list.length} Titel geladen`:M.src==='beat'?'Hallen-Beat ist eingestellt':'Ohne Musik'}
+$('#fMus').addEventListener('change',e=>{const fs=[...e.target.files].filter(f=>f.type.startsWith('audio')||/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(f.name));fs.forEach(f=>M.list.push({name:f.name,url:URL.createObjectURL(f)}));e.target.value='';if(fs.length){if(M.src!=='list')setSrc('list');renderMus()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(b)setSrc(b.dataset.src)});
+$('#mPlay').addEventListener('click',()=>{if(M.playing)musStop();else{if(M.src==='off')setSrc(M.list.length?'list':'beat');musGo(1)}});
+$('#mNext').addEventListener('click',()=>{if(!M.list.length)return;M.i=(M.i+1)%M.list.length;loadTrack();if(M.playing)M.el.play().catch(()=>{});renderMus()});
+$('#mVol').addEventListener('input',e=>{M.vol=+e.target.value;setVol()});
+$('#mBpm').addEventListener('input',e=>{M.bpm=+e.target.value;$('#mBpmV').textContent=M.bpm});
+$('#mAuto').addEventListener('change',e=>{M.auto=e.target.checked});
+$('#bMus').addEventListener('click',()=>{if(M.src==='off')setSrc(M.list.length?'list':'beat');if(M.playing)musStop();else musGo(M.last||1)});
+
+/* ---------- Signaltöne ---------- */
+const beep=(f,d,type='sine',v=.25,w=0)=>{if(!S.sound)return;try{ac();const tt=AC.currentTime+w,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,tt);g.gain.exponentialRampToValueAtTime(.001,tt+d);o.connect(g).connect(AC.destination);o.start(tt);o.stop(tt+d+.05)}catch(e){}};
+const SND={tick:()=>beep(880,.12),go:()=>{beep(660,.12);beep(990,.25,'sine',.25,.13)},horn:()=>{beep(220,.7,'sawtooth',.18);beep(330,.7,'sawtooth',.12)},soft:()=>beep(520,.25,'triangle',.2),win:()=>[523,659,784,1046].forEach((f,i)=>beep(f,.35,'triangle',.22,i*.15))};
+
+/* ---------- Spiele ---------- */
+const atomK=()=>{const c=[5,6,7,8,9].filter(k=>N()%k&&k<N());return pick(c.length?c:[5,6,7,8,9])};
+const mathOf=k=>{const f=[],a=RI(1,k-1),b=RI(2,6),m=RI(2,4);const prod={6:'2·3',8:'2·4',9:'3·3'};const L=B();
+ if(L===0)f.push(`${a}+${k-a}`,`${k+b}−${b}`);
+ if(L===1){f.push(`${k+b}−${b}`,`${a}+${k-a}`);if(prod[k])f.push(prod[k])}
+ if(L===2){f.push(`${k*m}:${m}`,`${k+b}−${b}`);if(prod[k])f.push(prod[k])}
+ if(L===3){f.push(`√${k*k}`,`${k*m}:${m}`);if(k===8)f.push('2³');if(k===9)f.push('3²')}
+ return pick(f)};
+const teamList=()=>TEAMS.slice(0,S.teams);
+const SCL={team:'Teampunkte',einzel:'Einzelpunkte',beides:'Team + Einzel'};
+const GAMES=[
+{id:'atom',t:'Atomfangen',cat:['Kondition','Schnelligkeit','Musik'],sc:'beides',min:'8–12 min',mat:'Kein Material, Musik ideal',d:'Alle bewegen sich zur angezeigten Übung, die Musik läuft. Plötzlich stoppt sie und eine Zahl erscheint: Gruppen dieser Größe bilden. Wer übrig bleibt, löst die Zusatzaufgabe.',
+rules:['Übung vom Bildschirm ausführen und dabei durch die ganze Halle laufen','Musik stoppt, Atomzahl erscheint: Gruppen bilden, einhaken, hinsetzen','Wer übrig bleibt, macht die Zusatzaufgabe – danach geht es für alle weiter','Stufe 2: erst rechnen, dann gruppieren · Stufe 3: Gruppen lösen eine Teamaufgabe'],
+auf:'Freie Hallenfläche, Geräte an den Rand. Die Zahlen werden nach Schülerzahl so gewählt, dass fast immer jemand übrig bleibt.',pts:'Schnellste Gruppe: Einzelpunkt für jedes Mitglied (Taste E). Teams: +1 für jede vertretene Teamfarbe.',safe:'Nicht reißen oder schubsen. Hinsetzen statt Umklammern.',levels:['Klassisch 5–9','Mathe-Atom','Atom + Gruppenaufgabe'],rounds:[6,8,12],ru:'Runden',
+make(c){let r=0,st=0,k=5;return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;const e=pick(lvl(EX));return{lab:`Runde ${r} von ${c.rounds} · bewegt euch`,big:e.n,sub:pick(['Durch die ganze Halle verteilen','Tempo hoch – gleich kommt die Zahl!','Augen immer wieder auf den Bildschirm']),dur:RI(9,20),fig:e.a,snd:'go',mus:1}}
+ if(st===1){st=2;k=atomK();return{lab:'ATOM!',sub:c.lv===1?'Rechnen – und richtige Gruppengröße finden!':`${k}er-Gruppen bilden und hinsetzen!`,dur:7,bg:'#ffd400',fg:'#111',snd:'horn',count:true,mus:0,html:atomSvg(k,c.lv===1?mathOf(k):String(k))}}
+ st=0;const left=N()%k;return{lab:(c.lv===1?`Lösung: ${k} · `:'')+'Zusatzaufgabe für alle Übrigen',big:pk(XT),sub:(left?`${N()} Schüler in ${k}er-Gruppen: ${left} bleiben übrig`:`${N()} Schüler – geht genau auf!`)+(c.lv===2?` · Gruppen: ${pk(GT)}`:''),dur:c.lv===2?20:14,snd:'soft',count:true,mus:.35}}}}},
+{id:'stopp',t:'Musik-Stopp',cat:['Koordination','Musik'],sc:'einzel',min:'5–8 min',mat:'Musik (eigene Titel oder Hallen-Beat)',d:'Zur Musik tanzen und laufen. Stoppt die Musik, erscheint eine Statue, die alle sofort einnehmen und halten. Niemand scheidet aus.',
+rules:['Musik läuft: Bewegungsart vom Bildschirm ausführen','Musik stoppt: sofort die angezeigte Statue einnehmen','Statue halten, bis die Musik wieder startet','Wer wackelt, macht nach der Statue 3 Strecksprünge – und tanzt weiter'],
+auf:'Freie Fläche. Box laut genug, dass der Stopp überall hörbar ist.',pts:'Lehrkraft vergibt Einzelpunkte für die schönste und stabilste Statue (Taste E).',safe:'Bei Brücke und Seitstütz Platz zum Nachbarn lassen.',levels:['Statue','Statue + leise zählen','Partner-Statue'],rounds:[8,12,16],ru:'Runden',
+make(c){let r=0,st=0;return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;const d=pick(DANCE);return{lab:`Runde ${r} von ${c.rounds} · Musik läuft`,big:d.n,fig:d.a,sub:M.src==='off'?'Musik ist aus – der Bildschirm zeigt den Stopp':'Bewegt euch zur Musik durch die Halle',dur:RI(8,20),mus:1}}
+ st=0;const s=pick(lvl(STAT));return{lab:'STATUE!',big:s.n,sub:[s.r,s.r+' – und dabei leise bis 10 zählen','Zu zweit: '+s.r][c.lv],dur:[5,6,7,8][B()],bg:'#ff4a3d',fg:'#fff',snd:'horn',count:true,mus:0}}}}},
+{id:'farben',t:'Hütchen-Alarm',cat:['Schnelligkeit','Koordination'],sc:'team',min:'6–10 min',mat:'4 Hütchen in Rot, Gelb, Grün, Blau (oder Leibchen auf Kästen)',d:'Freies Laufen durch die Halle, dann blitzt eine Farbe auf: so schnell wie möglich zum passenden Hütchen. Stufe 2 trickst mit der Schriftfarbe.',
+rules:['Hütchen stehen in den vier Hallenecken','Lauft in der angezeigten Fortbewegung durch die Halle','Farbe erscheint: sofort zum Hütchen dieser Farbe und abklatschen','Die letzten drei machen die Zusatzaufgabe'],
+auf:'Je ein farbiges Hütchen pro Ecke, 2 m von der Wand entfernt. Bei 30 Schülern mehrere Hütchen je Farbe.',pts:'Team, das zuerst vollständig am richtigen Hütchen ist: +1.',safe:'Hütchen weg von der Wand, Ecken frei halten.',levels:['Farbe','Schriftfarbe (Stroop)','Farbe + Fortbewegung'],rounds:[8,12,16],ru:'Runden',
+make(c){let r=0,st=0,last=null;return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;const m=pick(MOVE);return{lab:`Runde ${r} von ${c.rounds}`,big:m.n,sub:'Durch die Halle – Hütchen nicht berühren',dur:RI(5,12),fig:m.a,snd:'go',mus:1}}
+ if(st===1){st=2;const col=pick(COL.filter(x=>x!==last));last=col;
+  if(c.lv===1){const w=pick(COL.filter(x=>x!==col));return{lab:'Lauf zur SCHRIFTFARBE!',big:w.n,huge:true,bg:'#141414',fg:col.c,sub:'Nicht lesen – Farbe sehen!',dur:5,snd:'horn',count:true,mus:0}}
+  return{lab:'Hütchen-Alarm',big:col.n,huge:true,bg:col.c,fg:col.t,sub:c.lv===2?pick(HOW):`Zum ${col.a} Hütchen!`,dur:c.lv===2?7:5,snd:'horn',count:true,mus:0}}
+ st=0;return{lab:'Die letzten drei',big:pk(XT2),sub:'Alle anderen: Skippings am Hütchen',dur:10,snd:'soft',count:true,mus:.35}}}}},
+{id:'ampel',t:'Ampel-Reaktion',cat:['Schnelligkeit','Koordination'],sc:'team',min:'5–8 min',mat:'Zwei Linien (Grund- und Mittellinie)',d:'Grün heißt Sprint, Gelb Traben, Rot einfrieren. Pfeile schicken alle seitwärts. In Stufe 3 gilt alles umgekehrt.',
+rules:['Alle starten an der Grundlinie mit Blick zum Bildschirm','Grün: Sprint · Gelb: Traben · Rot: sofort einfrieren','Pfeil: Seitgalopp in die Richtung · Pfeil nach unten: hinlegen, aufstehen, weiter','An der Gegenlinie umdrehen; wer bei Rot wackelt: 3 Strecksprünge'],
+auf:'Längs der Halle in Bahnen, mindestens 2 m Abstand zur Wand. Bei 30 Schülern in zwei Wellen.',pts:'Team mit den wenigsten Wacklern pro Block: +2.',safe:'Auslaufzone vor der Wand lassen. Nicht in fremde Bahnen kreuzen.',levels:['Ampel','Ampel + Pfeile','Umgekehrt'],rounds:[30,45,60],ru:'Kommandos',
+make(c){let i=0,prev='';return{next(){
+ if(i>=c.rounds)return null;i++;
+ if(i%13===0)return{lab:'Erholung',big:'Gehen & atmen',sub:'Zurück an die Grundlinie',dur:20,snd:'soft',count:true,fig:'run',mus:.5};
+ const o=['g','y','r'];if(c.lv>0)o.push('L','R','D');let k;do{k=pick(o)}while(k===prev);prev=k;const inv=c.lv===2;
+ const MM={g:{big:'GRÜN',bg:'#2bd46a',fg:'#05230f',sub:inv?'Umgekehrt: STOPP!':'Sprint!'},y:{big:'GELB',bg:'#ffd400',fg:'#1a1500',sub:'Traben'},r:{big:'ROT',bg:'#ff4a3d',fg:'#fff',sub:inv?'Umgekehrt: SPRINT!':'Einfrieren!'},L:{big:'←',sub:'Seitgalopp links'},R:{big:'→',sub:'Seitgalopp rechts'},D:{big:'↓',sub:'Hinlegen – aufstehen – weiter'}}[k];
+ return Object.assign({lab:`Kommando ${i} von ${c.rounds}`,dur:R(1.4,k==='D'?4:3.4)*(B()===0?1.2:1),snd:'tick',huge:true,mus:.4},MM)}}}},
+{id:'kaiser',t:'Kaiser-Duell',cat:['Schnelligkeit','Koordination'],sc:'einzel',min:'6–10 min',mat:'1 Ball oder Hütchen pro Paar',d:'Paare stehen sich gegenüber, ein Ball liegt in der Mitte. Der Bildschirm nennt Körperteile zum Antippen – erscheint „BALL!“, schnappt ihr ihn euch.',
+rules:['Paare gegenüber, Ball in der Mitte, Hände auf den Knien','Angezeigtes Körperteil mit beiden Händen berühren','Bei „BALL!“ schnappen – wer zuerst hat, gewinnt','Gewinner rücken einen Platz Richtung Kaiserplatz, Verlierer einen weg'],
+auf:'Paare in einer langen Reihe quer durch die Halle. Ganz links ist der Kaiserplatz.',pts:'Am Ende Einzelpunkte: Kaiser +3, die nächsten zwei Plätze je +1 (Taste E).',safe:'Nur den Ball greifen, nicht die Hände des Partners. Köpfe auf Abstand.',levels:['Körperteile','Mit Fallen-Wörtern','Rechnen: bei 10 schnappen'],rounds:[8,12,16],ru:'Duelle',
+make(c){let r=0,st=0,n=0,k=0;const sp=[1.3,1.1,1,.9][B()];return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;n=RI(3,7);k=0;return{lab:`Duell ${r} von ${c.rounds}`,big:'Bereit?',sub:c.lv===2?'Schnappen, wenn das Ergebnis 10 ist!':'Hände auf die Knie, Blick zum Bildschirm',dur:3,snd:'go',mus:0}}
+ if(st===1){k++;if(k>n){st=2;if(c.lv===2){const a=RI(1,9);return{lab:'',big:`${a}+${10-a}`,huge:true,dur:3,snd:'tick'}}return{lab:'',big:'BALL!',huge:true,bg:c.lv===0?'#ff4a3d':undefined,fg:c.lv===0?'#fff':undefined,dur:3,snd:c.lv===0?'horn':'tick'}}
+  let w;if(c.lv===2){let a,b;do{a=RI(1,9);b=RI(1,9)}while(a+b===10);w=`${a}+${b}`}else w=c.lv===1&&Math.random()<.3?pick(PTRAP):pick(PARTS);
+  return{lab:'',big:w,huge:true,dur:R(1.2,2.2)*sp,snd:'tick'}}
+ st=0;return{lab:'Wechsel',big:'Gewinner rücken auf',sub:'Gewinner einen Platz Richtung Kaiser, Verlierer einen weg',dur:8,snd:'soft',mus:.35}}}}},
+{id:'staffel',t:'Staffel-Duell',cat:['Schnelligkeit','Kondition'],sc:'team',min:'8–15 min',mat:'Hütchen, Bälle, ggf. Medizinball',d:'Klassische Staffeln mit wechselnden Aufgaben. Die Lehrkraft tippt die Teams in Zielreihenfolge an – die Punkte werden automatisch vergeben.',
+rules:['Jedes Team steht in einer eigenen Bahn hinter der Startlinie','Der Bildschirm zeigt die Staffelaufgabe – 12 Sekunden zum Aufstellen','Bei „LOS!“ startet die Uhr','Ist der Letzte zurück, ganzes Team hinsetzen'],
+auf:'Pro Team eine Bahn mit 5 Slalom-Hütchen und einem Wende-Hütchen, etwa 15 m. Teams gleich groß (ggf. einer läuft doppelt).',pts:'Automatisch: Platz 1 bekommt so viele Punkte, wie Teams mitspielen, der Letzte 1.',safe:'Bahnen mit genug Abstand. Abklatschen statt Anrempeln. Wende-Hütchen weit vor der Wand.',levels:['Normal','Normal','Normal'],rounds:[4,6,8],ru:'Staffeln',
+make(c){let r=0,st=0,task=null,order=[];const T=S.teams;return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;task=pick(lvl(STF));return{lab:`Staffel ${r} von ${c.rounds} · aufstellen`,big:task.n,sub:t(task.r),dur:12,snd:'go',count:true,mus:.35}}
+ if(st===1){st=2;order=[];const p={lab:'LOS!',big:'0,0 s',sub:t(task.r),dur:null,snd:'horn',mus:1,html:`<div class="fin">${teamList().map((tm,i)=>`<button data-fin="${i}" style="background:${tm.c};color:${tm.f}">${tm.n} im Ziel</button>`).join('')}</div>`,
+  tick(el){if(order.length<T)$('#sbig').textContent=(el/1000).toFixed(1).replace('.',',')+' s'},
+  fin(i,el){if(order.includes(i))return;order.push(i);addPts(i,T-order.length+1);const b=document.querySelector(`[data-fin="${i}"]`);if(b){b.disabled=true;b.textContent=`${order.length}. ${TEAMS[i].n} · ${(el/1000).toFixed(1).replace('.',',')} s`}if(order.length>=T){SND.win();setTimeout(()=>{if(G&&G.p===p)nextPhase()},1800)}}};return p}
+ st=0;return{lab:'Ergebnis',big:order.map((i,k)=>`${k+1}. ${TEAMS[i].n}`).join('   '),sub:'Durchatmen und zurück an die Startlinie',dur:12,snd:'soft',count:true,mus:.35}}}}},
+{id:'quiz',t:'Ecken-Quiz',cat:['Wissen','Kondition'],sc:'team',min:'6–10 min',mat:'4 Hütchen in Rot, Gelb, Grün, Blau in den Ecken',d:'Eine Frage, vier Antworten, vier Ecken. Wer richtig liegt, punktet fürs Team – wer falsch steht, macht die Zusatzaufgabe. Die Fragen passen zur Klassenstufe.',
+rules:['Alle starten in der Hallenmitte','Frage lesen und in die Ecke mit der Farbe der Antwort laufen','Bis die Zeit um ist, Skippings in der Ecke','Auflösung: Falsche Ecken machen die Zusatzaufgabe'],
+auf:'Gleiches Hütchen-Setup wie beim Hütchen-Alarm – beide Spiele lassen sich direkt hintereinander spielen.',pts:'Team mit den meisten Richtigen pro Frage: +1. Fragen für Jgst. 5–7, 8–10 und 11–13 (Sporttheorie).',safe:'Nicht in der Ecke zusammenprallen: abbremsen vor dem Hütchen.',levels:['Normal','Weniger Zeit','Mit Zusatzaufgabe für alle'],rounds:[6,8,12],ru:'Fragen',
+make(c){const Q=shuf(QZ[S.g<=7?0:S.g<=10?1:2]).slice(0,c.rounds);let i=0,st=0,q=null,ord=null;return{next(){
+ if(st===0){if(i>=Q.length)return null;q=Q[i];i++;st=1;ord=shuf([0,1,2,3]);return{lab:`Frage ${i} von ${Q.length}`,big:q[0],cls:'qq',html:ans(q,ord,-1),sub:'Lauf in die Ecke mit der richtigen Farbe!',dur:([16,14,14,16][B()])-(c.lv===1?4:0),snd:'go',count:true,mus:.3}}
+ if(st===1){st=2;return{lab:'Richtig ist …',html:ans(q,ord,ord.indexOf(0)),sub:`Falsche Ecke: ${t('{6} Strecksprünge')}`+(c.lv===2?` · Alle anderen: ${t('{10} Hampelmänner')}`:''),dur:9,snd:'horn',mus:0}}
+ st=0;const m=pick(MOVE);return{lab:'Zurück in die Mitte',big:m.n,fig:m.a,dur:7,mus:1,snd:'soft'}}}}},
+{id:'auge',t:'Das Auge',cat:['Verstecken','Koordination','Musik'],sc:'team',min:'3–8 min',mat:'Matten, Kästen oder Bänke als Verstecke',d:'Der Bildschirm ist der Wächter. Schläft das Auge (Musik läuft), schleicht ihr nach vorn. Öffnet es sich, müsst ihr erstarren oder versteckt sein.',
+rules:['Alle starten an der Grundlinie gegenüber dem Bildschirm','Auge zu und Musik an: vorwärts schleichen, von Versteck zu Versteck','Auge blinzelt: Achtung! Auge offen: Stufe 1 einfrieren, Stufe 2 versteckt sein','Erwischte zurück an den Start; wer die Bildschirmwand berührt, holt einen Punkt'],
+auf:'5–8 Verstecke (Weichböden, Kästen, umgedrehte Bänke) zwischen Start und Bildschirm. Lehrkraft oder 2 Schüler sind Spione.',pts:'Wand berührt: +1 für das Team.',safe:'Nicht über Kästen springen, nur dahinter verstecken. Beim Zurücklaufen außen herum.',levels:['Einfrieren','Verstecken','Einfrieren + Strafaufgabe'],rounds:[3,5,8],ru:'Minuten',
+make(c){let st=0;const end=performance.now()+c.rounds*60000;return{next(){
+ if(performance.now()>end&&st===0)return null;
+ if(st===0){st=1;return{lab:'Das Auge schläft',big:'Schleicht!',sub:c.lv===1?'Von Versteck zu Versteck Richtung Bildschirm':'Leise vorwärts Richtung Bildschirm',dur:R(2.5,7),html:eye(0),bg:'#0a1f52',fg:'#fff',mus:1}}
+ if(st===1){st=2;return{lab:'Achtung …',sub:'Das Auge blinzelt',dur:R(.6,1.4),html:eye(1),snd:'tick',bg:'#ffd400',fg:'#111',mus:.25}}
+ st=0;return{lab:'DAS AUGE SIEHT DICH!',sub:['Einfrieren! Wer wackelt: zurück zur Startlinie','Nicht versteckt? Zurück zur Startlinie!','Einfrieren! Erwischte: '+t('{5} Kniebeugen')+', dann zurück'][c.lv],dur:R(2.5,5),html:eye(2),bg:'#ff4a3d',fg:'#fff',snd:'horn',mus:0}}}}},
+{id:'fang',t:'Fang-Roulette',cat:['Fangen','Kondition'],sc:'team',min:'8–12 min',mat:'Leibchen in Teamfarben, Bänder, 2 Softbälle',d:'Das Roulette lost aus, welches Team fängt und mit welcher Regel. Nach jeder Runde neue Fänger, neue Regel.',
+rules:['Alle tragen Leibchen in ihrer Teamfarbe','Das Roulette bestimmt Fänger-Team und Fangregel','Abschlagen nur mit der Hand an Rücken oder Schulter','Nach der Runde: Pause-Übung, Fänger zählen die Gefangenen'],
+auf:'Ganze Halle als Spielfeld, Linien begrenzen. Bei vier Teams fangen etwa 6–8 Schüler gleichzeitig.',pts:'Fänger-Team: +1 pro 3 Gefangene.',safe:'Kein Schubsen, kein Festhalten an der Kleidung. Bänder nur hinten einstecken.',levels:['45 s Runden','60 s Runden','90 s Runden'],rounds:[4,6,8],ru:'Runden',
+make(c){let r=0,st=0,cur=null;const len=[45,60,90][c.lv];return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;cur={m:pick(FM),t:pick(teamList())};return{lab:`Fang-Roulette · Runde ${r} von ${c.rounds}`,sub:'Wer fängt? Wie wird gefangen?',dur:3.6,snd:'go',mus:.35,html:'<div class="reel"><span class="badge" id="re1"></span><span class="joker" id="re2"></span></div>',tick(el){const a=document.getElementById('re1'),b=document.getElementById('re2');if(!a||!b)return;const s=el>2800?cur:{t:TEAMS[Math.floor(el/110)%S.teams],m:FM[Math.floor(el/90)%FM.length]};a.textContent='Team '+s.t.n;a.style.background=s.t.c;a.style.color=s.t.f;b.textContent=s.m.n}}}
+ if(st===1){st=2;return{lab:'',html:`<span class="badge" style="background:${cur.t.c};color:${cur.t.f}">Team ${cur.t.n} fängt</span>`,big:cur.m.n,sub:cur.m.r,dur:len,snd:'horn',count:true,mus:1}}
+ st=0;return{lab:'Pause-Übung',big:pick(PT),sub:`Team ${cur.t.n}: Gefangene zählen und Punkte eintragen`,dur:15,snd:'soft',count:true,mus:.35}}}}},
+{id:'voelker',t:'Joker-Völkerball',cat:['Abwerfen','Schnelligkeit'],sc:'team',min:'8–15 min',mat:'3–4 Softbälle, Hütchen, Leibchen',d:'Völkerball ohne Ausscheiden: Abgeworfene machen eine Aufgabe und kommen zurück. Regelmäßig zieht der Bildschirm einen neuen Joker.',
+rules:['Zwei Felder, zwei Mannschaften (bei 4 Teams: Rot+Gelb gegen Grün+Blau)','Abgeworfen? '+'10 Hampelmänner am Rand, dann zurück ins Feld','Kopftreffer zählen nie','Jeder Joker gilt bis zur nächsten Ziehung'],
+auf:'Volleyball- oder Mittellinie teilt die Halle. Hinter jedem Feld 2 Hütchen für den Hütchen-Joker.',pts:'Jeder Treffer = 1 Punkt für das werfende Team. Nicht-Mitturnende führen Strichliste.',safe:'Nur Softbälle. Würfe unterhalb der Schulter. Nicht auf Liegende werfen.',levels:['Lange Runden (90 s)','Normal (60 s)','Chaos (35 s)'],rounds:[4,6,8],ru:'Joker',
+make(c){let r=0,st=0,j=null,used=[];const len=[90,60,35][c.lv];return{next(){
+ if(st===0){if(r>=c.rounds)return null;r++;st=1;const pool=JK.filter(x=>!used.includes(x));j=pick(pool.length?pool:JK);used.push(j);return{lab:`Neuer Joker · ${r} von ${c.rounds}`,html:`<div class="joker">${j.n}</div>`,sub:j.r,dur:5,snd:'horn',bg:'#ffd400',fg:'#111',mus:.3}}
+ st=0;return{lab:'Joker aktiv',big:j.n,sub:j.r,dur:len,snd:'go',count:true,mus:1}}}}},
+{id:'kapitaen',t:'Kapitän sagt',cat:['Koordination','Schnelligkeit'],sc:'team',min:'4–6 min',mat:'Kein Material',d:'Nur wenn „Kapitän sagt:“ davorsteht, wird das Kommando ausgeführt. Wer auf eine Falle hereinfällt, macht 3 Kniebeugen und spielt weiter.',
+rules:['Alle verteilt in der Halle, Blick zum Bildschirm','Steht „Kapitän sagt:“ davor: sofort ausführen','Sonst: nicht bewegen – Falle!','Hereingefallen? 3 Kniebeugen, dann sofort weiter (niemand scheidet aus)'],
+auf:'Freie Fläche, Partner in Reichweite für die Partnerkommandos.',pts:'Team mit den wenigsten Hereinfallern pro 10 Kommandos: +1.',safe:'Beim Hinlegen und Drehen Abstand halten.',levels:['Normal','Schnell','Fiese Fallen'],rounds:[20,30,40],ru:'Kommandos',
+make(c){let i=0;return{next(){
+ if(i>=c.rounds)return null;i++;const ok=Math.random()<.65;const pre=ok?'Kapitän sagt:':(c.lv===2&&Math.random()<.7?pick(TRAP):'');
+ return{lab:pre,big:pick(CMD),sub:`Kommando ${i} von ${c.rounds}`,dur:[4.5,3,3.6][c.lv]*(B()===0?1.2:1),snd:'tick',mus:.4}}}}},
+{id:'jongleur',t:'Ball-Jongleur',cat:['Koordination','Musik'],sc:'einzel',min:'5–8 min',mat:'1–3 Tennis- oder Jonglierbälle pro Person',d:'30 Sekunden pro Aufgabe zur Musik: Jede Person zählt ihre gelungenen Versuche. Die Bestwerte bekommen Einzelpunkte.',
+rules:['Jeder hat einen Ball (Profis: zwei oder drei)','Aufgabe vom Bildschirm 30 s lang wiederholen und mitzählen','In der Pause: Bestwerte melden','Fällt der Ball runter: aufheben und weiterzählen'],
+auf:'Alle verteilt mit 2 m Abstand. Ballkiste in der Mitte.',pts:'Die drei Besten pro Aufgabe: +1 Einzelpunkt (Taste E, Nummer eintippen).',safe:'Bälle nicht wegschießen, Abstand halten, rollende Bälle sofort aufnehmen.',levels:['Einsteiger','Könner','Profis'],rounds:[4,6],ru:'Aufgaben',
+make(c){let i=0,st=0;const set=shuf(JUG[c.lv]);return{next(){
+ if(st===0){if(i>=c.rounds)return null;i++;st=1;return{lab:`Aufgabe ${i} von ${c.rounds}`,big:set[i-1],sub:'Zähle deine gelungenen Versuche!',dur:30,snd:'go',count:true,mus:1}}
+ st=0;return{lab:'Kurze Pause',big:'Wer hat am meisten?',sub:'Bestwerte melden – Einzelpunkte mit Taste E vergeben',dur:15,snd:'soft',count:true,mus:.3}}}}},
+{id:'beat',t:'Beat-Workout',cat:['Kondition','Musik'],sc:'team',min:'5–10 min',mat:'Hallen-Beat oder eigene Musik',d:'Alle trainieren im Takt: Der Bildschirm zählt 1 bis 8 mit, nach 32 Schlägen kommt die nächste Übung. Ideal als Aufwärmen.',
+rules:['Alle mit Blick zum Bildschirm in Reihen','Übung im Takt ausführen – die gelbe Zahl zeigt den Schlag','Nach 4 Achtern: neue Übung','Pause: locker gehen, atmen'],
+auf:'Freie Fläche. Für den Hallen-Beat das Tempo im Musikfeld einstellen (Einsteiger etwa 110, Fortgeschrittene 124–130 BPM).',pts:'Synchronstes Team pro Block: +1.',safe:'Saubere Ausführung vor Tempo. Wer nicht mitkommt, macht die halbe Wiederholungszahl.',levels:['Einsteiger','Fortgeschritten','Profi'],rounds:[4,6,8],ru:'Blöcke',
+make(c){let i=0,st=0;const L=BEATX[c.lv];return{next(){
+ const beat=60/M.bpm;
+ if(st===0){if(i>=c.rounds)return null;i++;st=1;const e=L[(i-1)%L.length];let lk=-1;return{lab:`Block ${i} von ${c.rounds} · ${M.bpm} BPM`,big:e.n,html:`<div class="bx">${fig(e.a)}<div class="cnt">${[1,2,3,4,5,6,7,8].map(n=>`<span>${n}</span>`).join('')}</div></div>`,dur:32*beat,mus:1,snd:'go',
+  on(){if(M.src==='beat'&&M.auto){beatStop();beatStart()}},tick(el){const k=Math.floor(el/1000/beat)%8;if(k!==lk){lk=k;document.querySelectorAll('.cnt span').forEach((s,j)=>s.classList.toggle('on',j===k))}}}}
+ st=0;return{lab:'Durchatmen',big:'Locker gehen',sub:i<c.rounds?'Gleich: '+L[i%L.length].n:'Letzter Block geschafft!',dur:16*beat,mus:.35,snd:'soft',count:true}}}}},
+{id:'zirkel',t:'Fitness-Zirkel',cat:['Kondition','Musik'],sc:'team',min:'10–25 min',mat:'Seile, Bänke, Hütchen, Medizinbälle',d:'Acht Stationen, alle arbeiten gleichzeitig. Musik in der Arbeitsphase, Stille beim Wechsel.',
+rules:['Gruppen à 3–4 an jeder Station','Arbeit (Musik an): so viele saubere Wiederholungen wie möglich','Wechsel (Musik leise) im Uhrzeigersinn zur nächsten Station','Nach jedem Durchgang Trinkpause'],
+auf:'8 Stationen im Kreis an der Hallenwand, Stationskarte mit Nummer gut sichtbar.',pts:'Jede Gruppe zählt die Wiederholungen an Station 1 – Vergleich mit dem nächsten Mal.',safe:'Technik vor Tempo. Bei Schmerzen abbrechen. Bank-Steigen nur auf feststehender Bank.',levels:['30 s / 30 s','40 s / 20 s','45 s / 15 s'],rounds:[1,2,3],ru:'Durchgänge',
+make(c){const W=[30,40,45][c.lv],P=60-W;let d=1,s=0,st=0;return{next(){
+ if(st===0){if(s>=STN.length){if(d>=c.rounds)return null;d++;s=0;st=2;return{lab:'Trinkpause',big:'Durchatmen',sub:`Gleich Durchgang ${d} von ${c.rounds}`,dur:60,snd:'soft',count:true,mus:.3}}
+  s++;st=1;return{lab:`Durchgang ${d} · Block ${s} von ${STN.length}`,big:'Power!',html:stations(false),dur:W,snd:'go',count:true,mus:1}}
+ if(st===2){st=0;return this.next()}
+ st=0;if(s>=STN.length)return this.next();return{lab:'Wechseln',big:`${P} s Pause`,html:stations(true),sub:'Im Uhrzeigersinn zur nächsten Station',dur:P,snd:'soft',count:true,mus:.3}}}}},
+{id:'wuerfel',t:'Würfel-Workout',cat:['Kondition'],sc:'team',min:'6–10 min',mat:'Kein Material',d:'Zwei Riesenwürfel bestimmen Übung und Anzahl. Die ganze Klasse macht mit – die Würfel kennen keine Gnade.',
+rules:['Alle verteilt mit Blick zum Bildschirm','Würfel rollen: Übung und Anzahl ablesen','Gemeinsam ausführen, laut mitzählen','Fertig? Hinsetzen – das Team, das zuerst komplett sitzt, punktet'],
+auf:'Freie Fläche oder Matten. Funktioniert auch auf kleinem Raum.',pts:'Team, das zuerst komplett sauber fertig ist: +1.',safe:'Saubere Ausführung vor Schnelligkeit. Strecksprünge weich landen.',levels:['Leicht','Mittel','Hart'],rounds:[6,8,10],ru:'Würfe',
+make(c){let i=0,st=0,e=null,v='';const sc=[.7,1,1.4][c.lv]*GF[S.g];const val=x=>x.t?Math.max(10,Math.round(RI(4,8)*5*sc))+' s':'× '+Math.max(3,Math.round(RI(6,15)*sc));return{next(){
+ if(st===0){if(i>=c.rounds)return null;i++;st=1;e=pick(DIE);v=val(e);return{lab:`Wurf ${i} von ${c.rounds}`,html:'<div class="dice rolling" id="dz"><div class="die" id="d1"></div><div class="die" id="d2"></div></div>',dur:2.6,snd:'go',mus:.35,tick(el){const a=document.getElementById('d1'),b=document.getElementById('d2'),z=document.getElementById('dz');if(!a)return;if(el>2100){a.textContent=e.n;b.textContent=v;z.classList.remove('rolling')}else{const k=Math.floor(el/100);a.textContent=DIE[k%6].n;b.textContent=(k*7%12)+4}}}}
+ if(st===1){st=2;const n=parseInt(v.replace(/\D/g,''));return{lab:'Alle zusammen!',big:e.t?`${v} ${e.n}`:`${n} ${e.n}`,fig:e.a,dur:e.t?n:Math.max(15,n*2.5),snd:'horn',count:true,mus:1}}
+ st=0;return{lab:'Durchatmen',big:'Gleich wird gewürfelt',dur:8,snd:'soft',count:true,mus:.35}}}}}
+];
+
+/* ---------- Teampunkte ---------- */
+function bump(sel){document.querySelectorAll(sel).forEach(x=>{x.classList.remove('bump');void x.offsetWidth;x.classList.add('bump')})}
+function addPts(i,v){if(i>=S.teams)return;S.scores[i]=Math.max(0,S.scores[i]+v);save();renderBoards();bump(`[data-sc="${i}"]`);if(v>0)beep(700+i*80,.15,'triangle',.2)}
+function renderBoards(){
+ $('#teams').innerHTML=teamList().map((tm,i)=>`<div class="team" style="background:${tm.c};color:${tm.f}"><span class="tn">Team ${tm.n}</span><span class="ts" data-sc="${i}">${S.scores[i]}</span><span class="tb"><button data-a="${i}" data-v="-1" aria-label="Team ${tm.n} minus 1">−1</button><button data-a="${i}" data-v="1" aria-label="Team ${tm.n} plus 1">+1</button><button data-a="${i}" data-v="3" aria-label="Team ${tm.n} plus 3">+3</button></span></div>`).join('');
+ $('#sbar').innerHTML=teamList().map((tm,i)=>`<div class="tm" style="background:${tm.c};color:${tm.f}"><button class="tp" data-a="${i}" data-v="1"><span>${tm.n} +1</span><span data-sc="${i}">${S.scores[i]}</span></button><button class="tmn" data-a="${i}" data-v="-1" aria-label="Team ${tm.n} minus 1">−</button></div>`).join('')+`<button class="ein" id="bEin">Einzelpunkte (E)</button>`;
+ renderTop()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)addPts(+b.dataset.a,+b.dataset.v)});
+
+/* ---------- Einzelpunkte ---------- */
+let pMode='1';
+const pname=i=>`Nr. ${i+1}`+(S.nick[i]?` · ${S.nick[i]}`:'');
+const ranked=()=>[...Array(N()).keys()].filter(i=>S.pp[i]>0).sort((a,b)=>S.pp[b]-S.pp[a]);
+function renderTop(){const r=ranked().slice(0,5);$('#top5').innerHTML=r.length?r.map((i,k)=>`<li><span>${k+1}. ${esc(pname(i))}</span><b>${S.pp[i]} P</b></li>`).join(''):'<li><span>Noch keine Einzelpunkte vergeben.</span></li>'}
+function renderPpl(){$('#pg').innerHTML=[...Array(N()).keys()].map(i=>pMode==='n'?`<label class="pt" for="nk${i}"><b>${i+1}</b><input id="nk${i}" data-nk="${i}" maxlength="14" value="${esc(S.nick[i])}" placeholder="Spitzname"></label>`:`<button class="pt" data-p="${i}"><b>${i+1}</b><small>${esc(S.nick[i])}</small><span data-pp="${i}">${S.pp[i]} P</span></button>`).join('');
+ document.querySelectorAll('#pMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===pMode))}
+function addP(i,v){if(i<0||i>=N())return;S.pp[i]=Math.max(0,S.pp[i]+v);save();const s=document.querySelector(`[data-pp="${i}"]`);if(s){s.textContent=S.pp[i]+' P';bump(`[data-p="${i}"]`)}renderTop();if(v>0)beep(900,.12,'triangle',.2)}
+function openPpl(){pMode=pMode==='n'?'1':pMode;renderPpl();$('#ppl').hidden=false;$('#pIn').value='';$('#pIn').focus()}
+$('#pg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)addP(+b.dataset.p,+pMode)});
+$('#pg').addEventListener('input',e=>{const x=e.target.dataset.nk;if(x!=null){S.nick[+x]=e.target.value.slice(0,14);save();renderTop()}});
+$('#pMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){pMode=b.dataset.m;renderPpl()}});
+$('#pIn').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=parseInt(e.target.value);if(v>=1&&v<=N())addP(v-1,pMode==='n'?1:+pMode);e.target.value=''}});
+$('#pX').addEventListener('click',()=>{$('#ppl').hidden=true});
+$('#bPpl').addEventListener('click',openPpl);
+$('#sbar').addEventListener('click',e=>{if(e.target.id==='bEin')openPpl()});
+$('#bPplR').addEventListener('click',()=>{S.pp=Array(40).fill(0);save();renderTop()});
+
+/* ---------- Übersicht ---------- */
+const CATS=['Alle','Kondition','Schnelligkeit','Koordination','Fangen','Verstecken','Abwerfen','Musik','Wissen'];let cat='Alle';
+function renderGrid(){
+ $('#chips').innerHTML=CATS.map(c=>`<button class="chip" aria-pressed="${c===cat}" data-c="${c}">${c} · ${c==='Alle'?GAMES.length:GAMES.filter(g=>g.cat.includes(c)).length}</button>`).join('');
+ $('#grid').innerHTML=GAMES.filter(g=>cat==='Alle'||g.cat.includes(cat)).map(g=>`<button class="card" data-g="${g.id}"><span class="ic">${ICON[g.id]}</span><span class="ct"><b>${g.t}</b><span class="tags">${g.cat.map(x=>`<i>${x}</i>`).join('')}<i class="sc">${SCL[g.sc]}</i></span></span><span class="cd">${g.d}</span><span class="cm">${g.min} · ${g.mat}</span></button>`).join('')}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cat=b.dataset.c;renderGrid()}});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)openBrief(b.dataset.g)});
+
+/* ---------- Stunde einrichten ---------- */
+let setFirst=true;
+function renderSetup(){$('#setup').innerHTML=`<div class="setw"><div><h1>Neue Sportstunde</h1><p class="lead">Klassenstufe wählen – Wiederholungszahlen, Rechenaufgaben, Quizfragen und Übungsauswahl passen sich an.</p></div>
+<div class="opt"><span>Klassenstufe</span><div class="seg grades">${[5,6,7,8,9,10,11,12,13].map(g=>`<button data-g2="${g}" aria-pressed="${g===S.g}">${g}</button>`).join('')}</div><p class="hint">Klasse ${S.g}: ${NOTE[B()]}</p></div>
+<div class="row" style="gap:28px;align-items:flex-end"><label class="lbl" for="inN">Schüler in der Halle<input id="inN" type="number" min="4" max="40" inputmode="numeric" value="${S.n}"></label>
+<div class="opt"><span>Teams</span><div class="seg">${[2,3,4].map(n=>`<button data-t2="${n}" aria-pressed="${n===S.teams}">${n} Teams</button>`).join('')}</div></div></div>
+<div class="opt"><span>Musik über die Box</span><div class="row"><div class="seg"><button data-src="list">Eigene Titel</button><button data-src="beat">Hallen-Beat</button><button data-src="off">Ohne Musik</button></div><label class="btnl" for="fMus">Titel vom Laptop wählen</label><span class="small" id="setMus"></span></div></div>
+<div class="opt"><span>Punkte</span><div class="seg"><button data-keep="1">Punkte weiterzählen</button><button data-keep="0">Neue Klasse: alle Punkte auf 0</button></div><p class="small" id="keepMsg">Aktuell: ${S.scores.slice(0,S.teams).reduce((a,b)=>a+b,0)} Teampunkte, ${S.pp.reduce((a,b)=>a+b,0)} Einzelpunkte gespeichert.</p></div>
+<div class="go"><button class="pri big" id="bGo">Los geht's</button></div></div>`;renderMus()}
+function openSetup(){renderSetup();$('#setup').hidden=false;setTimeout(()=>{const b=document.querySelector('[data-g2][aria-pressed=true]');if(b)b.focus()},30)}
+$('#setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.g2){S.g=+b.dataset.g2;save();renderSetup()}
+ else if(b.dataset.t2){S.teams=+b.dataset.t2;save();renderSetup();renderBoards()}
+ else if(b.dataset.keep){if(b.dataset.keep==='0'){S.scores=[0,0,0,0];S.pp=Array(40).fill(0);save();renderBoards()}$('#keepMsg').textContent=b.dataset.keep==='0'?'Alle Punkte stehen auf 0.':'Punkte werden weitergezählt.'}
+ else if(b.id==='bGo'){$('#setup').hidden=true;syncTools();renderBoards();renderGrid()}});
+$('#setup').addEventListener('change',e=>{if(e.target.id==='inN'){S.n=Math.min(40,Math.max(4,+e.target.value||26));e.target.value=S.n;save();renderBoards()}});
+$('#bSetup').addEventListener('click',openSetup);
+
+/* ---------- Briefing ---------- */
+let sel=null,cfg={lv:0,ri:1};
+function openBrief(id){sel=GAMES.find(g=>g.id===id);cfg={lv:Math.min(sel.levels.length-1,[0,0,1,1][B()]),ri:Math.min(1,sel.rounds.length-1)};if(sel.id==='staffel')cfg.lv=0;renderBrief();$('#brief').hidden=false;$('#brief').scrollTop=0;$('#bStart').focus()}
+function renderBrief(){const g=sel,lvU=new Set(g.levels).size>1;$('#brief').innerHTML=`<div class="bin"><div><span class="bic">${ICON[g.id]}</span><h2>${g.t}</h2><p class="bd">${g.d}</p><h3>So geht's</h3><ol class="rules">${g.rules.map(r=>`<li>${t(r)}</li>`).join('')}</ol></div>
+<div class="br">${lvU?`<div class="opt"><span>Stufe</span><div class="seg">${g.levels.map((l,i)=>`<button data-lv="${i}" aria-pressed="${i===cfg.lv}">${l}</button>`).join('')}</div></div>`:''}
+<div class="opt"><span>${g.ru}</span><div class="seg">${g.rounds.map((r,i)=>`<button data-ri="${i}" aria-pressed="${i===cfg.ri}">${r}</button>`).join('')}</div></div>
+<div class="go"><button class="pri big" id="bStart">Spiel starten</button><button id="bBack">Zurück</button></div>
+<dl><dt>Klasse ${S.g}</dt><dd>${NOTE[B()]}</dd><dt>Wertung: ${SCL[g.sc]}</dt><dd>${g.pts}</dd><dt>Material</dt><dd>${g.mat}</dd><dt>Aufbau</dt><dd>${g.auf}</dd><dt>Musik</dt><dd>${M.src==='off'?'Aus – im Musikfeld oder unter „Stunde einrichten“ einschalten.':M.auto?'Läuft automatisch in den Bewegungsphasen, stoppt bei Kommandos.':'Automatik ist aus – Musik mit Taste M steuern.'}</dd><dt>Sicherheit</dt><dd>${g.safe}</dd></dl></div></div>`}
+$('#brief').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.lv){cfg.lv=+b.dataset.lv;renderBrief()}else if(b.dataset.ri){cfg.ri=+b.dataset.ri;renderBrief()}
+ else if(b.id==='bBack')$('#brief').hidden=true;else if(b.id==='bStart')play(sel,{lv:cfg.lv,rounds:sel.rounds[cfg.ri]})});
+
+/* ---------- Spiel-Engine ---------- */
+const C=2*Math.PI*52,rf=$('#rf'),ssec=$('#ssec'),stage=$('#stage');rf.style.strokeDasharray=C;
+let G=null;
+function play(def,c){$('#brief').hidden=true;G={def,c,it:def.make(c),paused:false};stage.hidden=false;stage.classList.remove('paused');$('#bPause').textContent='Pause';$('#sgame').textContent=`${def.t} · Klasse ${S.g}`;show({lab:def.t,big:'Bereit?',sub:'Alle verteilen sich – gleich geht es los',dur:5,snd:'go',count:true,mus:0})}
+function show(p){G.p=p;
+ stage.style.setProperty('--sbg',p.bg||'var(--bg)');stage.style.setProperty('--sfg',p.fg||'#fff');
+ $('#slab').textContent=p.lab||'';const b=$('#sbig');b.textContent=p.big||'';b.className=p.huge?'huge':p.cls||((p.big||'').length>14?'long':'');
+ $('#ssub').textContent=p.sub||'';$('#sx').innerHTML=p.html||(p.fig?fig(p.fig):'');
+ const timed=p.dur!=null;$('#ring').classList.toggle('off',!timed);G.t0=performance.now();G.dur=(p.dur||0)*1000;G.ls=Math.ceil(G.dur/1000);ssec.textContent=G.ls;rf.style.strokeDashoffset=0;
+ musPhase(p.mus);if(p.on)p.on();if(p.snd&&SND[p.snd])SND[p.snd]();if(p.tick)p.tick(0)}
+function nextPhase(){if(!G)return;const p=G.it.next();if(p)show(p);else finish()}
+function finish(){musStop();show({lab:G.def.t,big:'Geschafft!',sub:'Punkte vergeben, dann nochmal spielen oder zurück zur Übersicht',dur:null,end:true,snd:'win',html:'<div class="endb"><button class="pri big" id="bAgain">Nochmal</button><button class="big" id="bEin2">Einzelpunkte</button><button class="big" id="bHome">Zur Übersicht</button></div>'})}
+function quit(){G=null;stage.hidden=true;musStop();renderGrid()}
+function togglePause(){if(!G||G.p.end)return;G.paused=!G.paused;if(G.paused){G.pt=performance.now();if(M.auto&&M.playing)musStop()}else{G.t0+=performance.now()-G.pt;if(M.auto&&G.p.mus!==0)musGo(M.last||1)}stage.classList.toggle('paused',G.paused);$('#bPause').textContent=G.paused?'Weiter spielen':'Pause'}
+function loop(){requestAnimationFrame(loop);if(!G||!G.p||G.paused)return;const el=performance.now()-G.t0;
+ if(G.p.dur==null){if(G.p.tick)G.p.tick(el);return}
+ const rem=Math.max(0,G.dur-el);rf.style.strokeDashoffset=C*(1-rem/G.dur);const s=Math.ceil(rem/1000);if(s!==G.ls){G.ls=s;ssec.textContent=s;if(G.p.count&&s<=3&&s>0)SND.tick()}if(G.p.tick)G.p.tick(el);if(rem<=0)nextPhase()}
+requestAnimationFrame(loop);
+$('#bPause').addEventListener('click',togglePause);
+$('#bSkip').addEventListener('click',()=>{if(G&&!G.p.end){if(G.paused)togglePause();nextPhase()}});
+$('#bEnd').addEventListener('click',quit);
+stage.addEventListener('click',e=>{const id=e.target.id;if(id==='bAgain')play(G.def,G.c);else if(id==='bHome')quit();else if(id==='bEin2')openPpl();
+ const f=e.target.closest('[data-fin]');if(f&&G&&G.p.fin&&!G.paused)G.p.fin(+f.dataset.fin,performance.now()-G.t0)});
+
+/* ---------- Siegerehrung ---------- */
+function podium(){const L=teamList().map((tm,i)=>({...tm,s:S.scores[i]})).sort((a,b)=>b.s-a.s),m=Math.max(1,...L.map(x=>x.s)),r=ranked().slice(0,10);
+ $('#podium').innerHTML=`<div class="podw"><h1>Siegerehrung</h1><p class="lead">${L[0].s>0?`Team ${L[0].n} führt mit ${L[0].s} Punkten.`:'Noch keine Teampunkte vergeben.'}</p><div class="pod" style="width:100%">${L.map((tm,i)=>`<div style="background:${tm.c};color:${tm.f};height:${18+tm.s/m*72}%">${i+1}.<small>${tm.n} · ${tm.s}</small></div>`).join('')}</div>${r.length?`<h2 style="margin:10px 0 0;font-size:36px">Einzelwertung</h2><ol class="top5">${r.map((i,k)=>`<li><span>${k+1}. ${esc(pname(i))}</span><b>${S.pp[i]} P</b></li>`).join('')}</ol>`:''}<button class="big" id="bPodX">Zurück</button></div>`;
+ $('#podium').hidden=false;SND.win();$('#bPodX').focus()}
+$('#podium').addEventListener('click',e=>{if(e.target.id==='bPodX')$('#podium').hidden=true});
+$('#bPod').addEventListener('click',podium);
+$('#bReset').addEventListener('click',()=>{S.scores=[0,0,0,0];save();renderBoards()});
+
+/* ---------- Einstellungen & Tastatur ---------- */
+const fs=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+$('#bFs').addEventListener('click',fs);
+$('#bSnd').addEventListener('click',()=>{S.sound=!S.sound;save();syncTools();if(S.sound)SND.soft()});
+function syncTools(){$('#bSetup').textContent=`Klasse ${S.g} · ${S.n} Schüler · ${S.teams} Teams`;$('#bSnd').textContent=S.sound?'Signaltöne an':'Signaltöne aus';$('#bSnd').setAttribute('aria-pressed',S.sound)}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(!$('#ppl').hidden){$('#ppl').hidden=true;return}if(!$('#setup').hidden)return;if(G)quit();else{$('#brief').hidden=true;$('#podium').hidden=true}return}
+ if(e.target.matches('input,select')||!$('#setup').hidden)return;const d=e.code.match(/^(Digit|Numpad)([1-4])$/);
+ if(d&&$('#ppl').hidden){addPts(+d[2]-1,e.shiftKey?-1:1);e.preventDefault();return}
+ if(e.key==='e'||e.key==='E'){e.preventDefault();openPpl()}
+ else if(e.key==='m'||e.key==='M')$('#bMus').click();
+ else if(e.key==='f'||e.key==='F')fs();
+ else if(G&&e.code==='Space'){e.preventDefault();togglePause()}
+ else if(G&&(e.key==='ArrowRight'||e.key==='n'))$('#bSkip').click()});
+
+function start(d){try{Object.assign(S,JSON.parse(localStorage.getItem('bewegungsarena')||'{}'))}catch(e){}if(d&&Array.isArray(d.scores))Object.assign(S,d);
+ if(!Array.isArray(S.pp)||S.pp.length<40)S.pp=Array(40).fill(0).map((x,i)=>(S.pp&&S.pp[i])||0);if(!Array.isArray(S.nick)||S.nick.length<40)S.nick=Array(40).fill('').map((x,i)=>(S.nick&&S.nick[i])||'');if(!GF[S.g])S.g=7;
+ M.bpm=[112,118,124,128][B()];syncTools();renderBoards();renderGrid();renderMus();openSetup()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
